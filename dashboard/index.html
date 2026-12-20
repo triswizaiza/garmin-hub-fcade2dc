@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#f4efe6">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%239e3b18'/%3E%3Cpath d='M19 12h-3l-2.2 6.5L10.2 5.5 8 12H5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <title>Garmin Health & Performance Analytics Hub</title>
+    <meta name="description" content="Personal Garmin Health, Sleep, Activity, and AI Performance Analytics for Triswiza Ariatama">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css?v=20261219ui">
+</head>
+<body>
+    <div class="dashboard-wrapper">
+        <!-- Top Navigation / Header -->
+        <header class="top-header">
+            <div class="brand-section">
+                <div class="brand-logo">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1 class="brand-title">Garmin Health & Performance Hub</h1>
+                    <span class="user-greeting">Hi, <strong id="userName">Triswiza Ariatama</strong> • <span class="device-tag" id="deviceBadge">Forerunner 165</span> • <span class="fitness-age-pill" id="headerFitnessAge">Fitness Age 18 th</span></span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div class="sync-status-pill" id="syncStatusBadge">
+                    <span class="status-dot"></span>
+                    <span id="syncStatusText">Data Synced (Google Drive)</span>
+                </div>
+
+                <span class="kbd-hint-pill" title="Pintasan Keyboard: / Cari, 1-3 Tab">
+                    <kbd>/</kbd> Cari <kbd>1-3</kbd> Tab
+                </span>
+
+                <button class="header-action-btn" id="exportSnapshotBtn" type="button" title="Unduh Ringkasan Telemetri JSON">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span>Export JSON</span>
+                </button>
+
+                <button class="refresh-btn" id="refreshBtn" title="Muat Ulang Data">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Navigation Tabs -->
+        <nav class="main-tabs" id="mainTabs">
+            <button class="tab-btn active" data-tab="tab-overview">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Metrik & Tren Harian</span>
+            </button>
+            <button class="tab-btn" data-tab="tab-insights">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                <span>Analisis & Rekomendasi (AI Coach)</span>
+            </button>
+            <button class="tab-btn" data-tab="tab-performance">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7.5"/><path d="M14 14.66V17c0 .55.45 1 1 1h1.5"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span>Prediksi Lomba, PR & Badges</span>
+            </button>
+        </nav>
+
+        <!-- =================================================================== -->
+        <!-- TAB 1: OVERVIEW (METRICS & CHARTS) -->
+        <!-- =================================================================== -->
+        <main class="tab-content active" id="tab-overview">
+            <!-- Physiology Command Deck (5-Pillar Morning Check-in & Day Execution) -->
+            <section class="command-deck-section" id="physiologyCommandDeck" aria-label="Ringkasan Fisiologis Harian">
+                <div class="command-deck-grid">
+                    <!-- Card 1: Recovery Score Ring (0-100%) -->
+                    <article class="cmd-card cmd-recovery-card">
+                        <div class="cmd-card-header">
+                            <span class="cmd-card-title">Recovery Score</span>
+                            <div class="cmd-badge-group">
+                                <span class="cmd-status-pill" id="cmdRecoveryBadge">Kalibrasi</span>
+                                <span class="cmd-pending-pill" id="cmdSleepPendingBadge" style="display: none;">Menunggu Sinkron Tidur</span>
+                            </div>
+                        </div>
+                        <div class="cmd-recovery-body">
+                            <div class="cmd-ring-wrap">
+                                <svg class="recovery-ring-svg" viewBox="0 0 120 120" role="img" aria-label="Recovery Score">
+                                    <circle class="recovery-ring-track" cx="60" cy="60" r="50" fill="none" stroke-width="10"/>
+                                    <circle class="recovery-ring-arc" id="cmdRecoveryRingArc" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)"/>
+                                </svg>
+                                <div class="cmd-ring-center">
+                                    <strong class="cmd-ring-val" id="cmdRecoveryScore">--</strong>
+                                    <span class="cmd-ring-unit">%</span>
+                                </div>
+                            </div>
+                            <div class="cmd-recovery-meta">
+                                <p class="cmd-recovery-verdict" id="cmdRecoveryVerdict">Menghitung kesiapan sistem saraf...</p>
+                                <div class="cmd-contrib-grid">
+                                    <span class="cmd-contrib-chip" id="cmdContribHrv">HRV: --</span>
+                                    <span class="cmd-contrib-chip" id="cmdContribRhr">RHR: --</span>
+                                    <span class="cmd-contrib-chip" id="cmdContribSleep">Sleep: --</span>
+                                    <span class="cmd-contrib-chip" id="cmdContribBb">BB: --</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Card 2: Day Strain (0.0-21.0) & Optimal Target Band + AZM -->
+                    <article class="cmd-card cmd-strain-card">
+                        <div class="cmd-card-header">
+                            <span class="cmd-card-title">Day Strain &amp; Zona Aktif</span>
+                            <span class="cmd-status-pill" id="cmdStrainStatusBadge">Target Harian</span>
+                        </div>
+                        <div class="cmd-strain-value-row">
+                            <div class="cmd-strain-main">
+                                <strong class="cmd-big-val" id="cmdDayStrain">0.0</strong>
+                                <span class="cmd-big-unit">/ 21.0</span>
+                            </div>
+                            <span class="cmd-optimal-text" id="cmdOptimalStrainText">Optimal: --</span>
+                        </div>
+                        <div class="strain-track-wrap" aria-label="Skala Day Strain 0 sampai 21">
+                            <div class="strain-track">
+                                <div class="strain-optimal-band" id="cmdOptimalStrainBand" style="left: 20%; width: 20%;"></div>
+                                <div class="strain-fill" id="cmdStrainFill" style="width: 0%;"></div>
+                                <div class="strain-marker" id="cmdStrainMarker" style="left: 0%;"></div>
+                            </div>
+                            <div class="strain-scale-ticks">
+                                <span>0</span>
+                                <span>7</span>
+                                <span>14</span>
+                                <span>21</span>
+                            </div>
+                        </div>
+                        <div class="cmd-azm-pills">
+                            <span class="cmd-azm-pill" id="cmdAzmToday">Hari Ini: 0 AZM</span>
+                            <span class="cmd-azm-pill is-target" id="cmdAzmWeek">Minggu Ini: 0 / 150 AZM</span>
+                            <span class="cmd-azm-pill" id="cmdAzmRolling7">7H Terakhir: 0 AZM</span>
+                        </div>
+                    </article>
+
+                    <!-- Card 3: Sleep Coaching Summary -->
+                    <article class="cmd-card cmd-sleep-card">
+                        <div class="cmd-card-header">
+                            <span class="cmd-card-title">Sleep Coaching</span>
+                            <span class="cmd-status-pill" id="cmdSleepPerfBadge">--</span>
+                        </div>
+                        <div class="cmd-sleep-primary-row">
+                            <div>
+                                <span class="cmd-micro-label">Sleep Performance</span>
+                                <div class="cmd-strain-main">
+                                    <strong class="cmd-big-val" id="cmdSleepPerfVal">--</strong>
+                                    <span class="cmd-big-unit">%</span>
+                                </div>
+                            </div>
+                            <div class="cmd-sleep-tonight-box">
+                                <span class="cmd-micro-label">Target Malam Ini</span>
+                                <strong class="cmd-tonight-val" id="cmdSleepNeededTonight">7j 30m</strong>
+                            </div>
+                        </div>
+                        <div class="cmd-sleep-stats-row">
+                            <div class="cmd-mini-stat">
+                                <span class="cmd-micro-label">Sleep Debt</span>
+                                <strong id="cmdSleepDebt">0m</strong>
+                            </div>
+                            <div class="cmd-mini-stat">
+                                <span class="cmd-micro-label">Konsistensi</span>
+                                <strong id="cmdSleepConsistency">--</strong>
+                            </div>
+                        </div>
+                        <p class="cmd-micro-note" id="cmdSleepConsistencySub">Menunggu data jadwal tidur</p>
+                    </article>
+
+                    <!-- Card 4: Health Monitor & Journal CTA -->
+                    <article class="cmd-card cmd-health-card">
+                        <div class="cmd-card-header">
+                            <span class="cmd-card-title">Health Monitor &amp; Jurnal</span>
+                            <span class="cmd-status-pill" id="cmdHealthStatusBadge">Kalibrasi</span>
+                        </div>
+                        <p class="cmd-health-summary-text" id="cmdHealthSummaryText">Memeriksa 5 biometrik pagi terhadap baseline 28 hari.</p>
+                        <div class="cmd-health-mini-chips" id="cmdHealthMetricsMini">
+                            <!-- Populated dynamically -->
+                        </div>
+                        <div class="cmd-cta-row">
+                            <button type="button" class="cmd-journal-cta-btn" id="quickJournalBtn">
+                                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                </svg>
+                                <span>Check-in Jurnal Hari Ini</span>
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- KPI Executive Summary Cards -->
+            <section class="kpi-grid">
+                <!-- Card 1: Steps -->
+                <div class="kpi-card" id="kpiSteps" data-kpi-type="steps" role="button" tabindex="0" aria-expanded="false" aria-controls="kpiDrilldownPanel">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Langkah Harian</span>
+                        <div class="kpi-icon icon-steps">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 4v16M17 8v12M9 12v8M5 16v4"/></svg>
+                        </div>
+                    </div>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="valSteps">46</span>
+                        <span class="kpi-unit">langkah</span>
+                    </div>
+                    <div class="kpi-progress-bar">
+                        <div class="kpi-progress-fill" id="stepProgress" style="width: 1%;"></div>
+                    </div>
+                    <div class="kpi-subtext" id="stepGoalSubtext">Target: 6.290 (1% tercapai)</div>
+                    <div class="kpi-sparkline-row" id="kpiSparkRowSteps">
+                        <svg class="kpi-sparkline" id="kpiSparkSteps" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <span class="kpi-spark-delta" id="kpiDeltaSteps">--</span>
+                    </div>
+                    <div class="kpi-card-cue"><span class="kpi-cue-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg><span>Klik untuk Detail &amp; Simulasi</span></span></div>
+                </div>
+
+                <!-- Card 2: Body Battery & Stress -->
+                <div class="kpi-card" id="kpiBodyBattery" data-kpi-type="body_battery" role="button" tabindex="0" aria-expanded="false" aria-controls="kpiDrilldownPanel">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Body Battery & Stres</span>
+                        <div class="kpi-icon icon-battery">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="2" ry="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+                        </div>
+                    </div>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="valBodyBattery">22</span>
+                        <span class="kpi-badge badge-warning" id="badgeBodyBattery">Perlu Istirahat</span>
+                    </div>
+                    <div class="kpi-subtext" id="bodyBatterySubtext">Stres Harian Rata-rata: 26 (Sedang)</div>
+                    <div class="kpi-sparkline-row" id="kpiSparkRowBB">
+                        <svg class="kpi-sparkline" id="kpiSparkBB" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <span class="kpi-spark-delta" id="kpiDeltaBB">--</span>
+                    </div>
+                    <div class="kpi-card-cue"><span class="kpi-cue-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg><span>Klik untuk Detail &amp; Simulasi</span></span></div>
+                </div>
+
+                <!-- Card 3: Sleep Score -->
+                <div class="kpi-card" id="kpiSleep" data-kpi-type="sleep" role="button" tabindex="0" aria-expanded="false" aria-controls="kpiDrilldownPanel">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Kualitas Tidur</span>
+                        <div class="kpi-icon icon-sleep">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        </div>
+                    </div>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="valSleepScore">55</span>
+                        <span class="kpi-unit" id="valSleepDuration">1.9 jam</span>
+                    </div>
+                    <div class="kpi-subtext" id="sleepQualitySubtext">Status Kualitas: POOR • Kurang Optimal</div>
+                    <div class="kpi-sparkline-row" id="kpiSparkRowSleep">
+                        <svg class="kpi-sparkline" id="kpiSparkSleep" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <span class="kpi-spark-delta" id="kpiDeltaSleep">--</span>
+                    </div>
+                    <div class="kpi-card-cue"><span class="kpi-cue-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg><span>Klik untuk Detail &amp; Simulasi</span></span></div>
+                </div>
+
+                <!-- Card 4: Resting Heart Rate & VO2 Max -->
+                <div class="kpi-card" id="kpiHeartRate" data-kpi-type="rhr" role="button" tabindex="0" aria-expanded="false" aria-controls="kpiDrilldownPanel">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Resting Heart Rate</span>
+                        <div class="kpi-icon icon-heart">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                        </div>
+                    </div>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="valRHR">58</span>
+                        <span class="kpi-unit">bpm</span>
+                        <span class="kpi-badge badge-info" id="badgeVO2Max">VO2 Max 48</span>
+                    </div>
+                    <div class="kpi-subtext" id="rhrSubtext">SpO2: 95% • Sangat Sehat</div>
+                    <div class="kpi-sparkline-row" id="kpiSparkRowRHR">
+                        <svg class="kpi-sparkline" id="kpiSparkRHR" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <span class="kpi-spark-delta" id="kpiDeltaRHR">--</span>
+                    </div>
+                    <div class="kpi-card-cue"><span class="kpi-cue-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg><span>Klik untuk Detail &amp; Simulasi</span></span></div>
+                </div>
+            </section>
+
+            <!-- KPI Drill-Down & Target Simulator View (R1) -->
+            <section class="kpi-drilldown-panel" id="kpiDrilldownPanel" style="display: none;" aria-label="KPI Drill-Down and Goal Simulator">
+                <div class="drilldown-header">
+                    <div class="drilldown-title-group">
+                        <div class="drilldown-tag-row">
+                            <span class="drilldown-tag" id="drilldownMetricTag">Langkah Harian</span>
+                            <span class="drilldown-mode-badge">Detail &amp; Simulator</span>
+                        </div>
+                        <h3 class="drilldown-heading" id="drilldownHeading">Analisis Historis &amp; Simulasi Target Langkah</h3>
+                    </div>
+                    <button class="drilldown-close-btn" id="kpiDrilldownCloseBtn" type="button" title="Tutup Panel Detail" aria-label="Tutup Detail KPI">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 4 Stats Cards Grid: 7-Day vs 30-Day, Personal Best, Streaks -->
+                <div class="drilldown-stats-grid">
+                    <!-- Card 1: 7-Day Average -->
+                    <div class="drilldown-stat-card">
+                        <span class="drilldown-stat-label">Rata-rata 7 Hari</span>
+                        <div class="drilldown-stat-row">
+                            <strong class="drilldown-stat-val" id="kpiAvg7">3.526</strong>
+                            <span class="drilldown-stat-unit" id="kpiAvg7Unit">langkah</span>
+                        </div>
+                        <span class="drilldown-stat-sub" id="kpiAvg7Sub">Tren minggu ini</span>
+                    </div>
+
+                    <!-- Card 2: 30-Day Average & Delta Badge -->
+                    <div class="drilldown-stat-card">
+                        <span class="drilldown-stat-label">Rata-rata 30 Hari</span>
+                        <div class="drilldown-stat-row">
+                            <strong class="drilldown-stat-val" id="kpiAvg30">3.758</strong>
+                            <span class="drilldown-stat-unit" id="kpiAvg30Unit">langkah</span>
+                            <span class="drilldown-delta-badge badge-down" id="kpiAvgDelta">-6.2%</span>
+                        </div>
+                        <span class="drilldown-stat-sub" id="kpiAvgDeltaDesc">vs rata-rata bulanan</span>
+                    </div>
+
+                    <!-- Card 3: Personal Best / Optimal Record -->
+                    <div class="drilldown-stat-card">
+                        <span class="drilldown-stat-label" id="kpiBestLabel">Rekor Terbaik (PB)</span>
+                        <div class="drilldown-stat-row">
+                            <strong class="drilldown-stat-val" id="kpiPersonalBest">11.200</strong>
+                            <span class="drilldown-stat-unit" id="kpiPersonalBestUnit">langkah</span>
+                        </div>
+                        <span class="drilldown-stat-sub" id="kpiPersonalBestDate">29 Agu 2026</span>
+                    </div>
+
+                    <!-- Card 4: Streaks -->
+                    <div class="drilldown-stat-card">
+                        <span class="drilldown-stat-label">Streak Target</span>
+                        <div class="drilldown-stat-row">
+                            <strong class="drilldown-stat-val" id="kpiCurrentStreak">2</strong>
+                            <span class="drilldown-stat-unit">hari aktif</span>
+                        </div>
+                        <span class="drilldown-stat-sub">Terpanjang: <strong id="kpiLongestStreak">3</strong> hari</span>
+                    </div>
+                </div>
+
+                <!-- Simulator Section: Interactive Slider & Recalculated Hit Rate -->
+                <div class="drilldown-simulator-box">
+                    <div class="simulator-header-row">
+                        <div class="simulator-title-with-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="4" y1="21" x2="4" y2="14"></line>
+                                <line x1="4" y1="10" x2="4" y2="3"></line>
+                                <line x1="12" y1="21" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12" y2="3"></line>
+                                <line x1="20" y1="21" x2="20" y2="16"></line>
+                                <line x1="20" y1="12" x2="20" y2="3"></line>
+                                <line x1="1" y1="14" x2="7" y2="14"></line>
+                                <line x1="9" y1="8" x2="15" y2="8"></line>
+                                <line x1="17" y1="16" x2="23" y2="16"></line>
+                            </svg>
+                            <h4 class="simulator-section-title">Simulator Ambang Target (Target Simulator)</h4>
+                        </div>
+                        <div class="simulator-current-target">
+                            <span>Simulasi Target:</span>
+                            <strong id="kpiSimulatedTargetVal">5.000</strong>
+                            <span id="kpiSimulatedTargetUnit">langkah/hari</span>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Range Slider -->
+                    <div class="simulator-slider-container">
+                        <input type="range" class="simulator-slider" id="kpiGoalSlider" min="3000" max="15000" step="500" value="5000" aria-label="Simulasi Target Ambang KPI">
+                        <div class="simulator-slider-ticks">
+                            <span id="kpiSliderMinLabel">3.000</span>
+                            <span id="kpiSliderMidLabel">9.000</span>
+                            <span id="kpiSliderMaxLabel">15.000</span>
+                        </div>
+                    </div>
+
+                    <!-- Simulation Results Feedback Grid -->
+                    <div class="simulator-results-grid">
+                        <div class="sim-result-card">
+                            <span class="sim-result-label">Hit Rate 30 Hari Terakhir</span>
+                            <div class="sim-result-value-row">
+                                <strong class="sim-result-value" id="kpiSimulatedHitRate">11 / 30 hari (37%)</strong>
+                            </div>
+                            <span class="sim-result-sub" id="kpiSimHitRateDesc">Hari tercapai dengan target simulasi ini</span>
+                        </div>
+
+                        <div class="sim-result-card">
+                            <span class="sim-result-label">Progres Hari Ini (Live)</span>
+                            <div class="sim-result-value-row">
+                                <strong class="sim-result-value" id="kpiSimTodayProgress">2%</strong>
+                                <span class="sim-result-unit" id="kpiSimTodayRatio">(83 / 5.000)</span>
+                            </div>
+                            <div class="sim-progress-bar-track">
+                                <div class="sim-progress-bar-fill" id="kpiSimulatedProgressFill" style="width: 2%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="simulator-editorial-note" id="kpiSimEditorialNote">
+                        <p id="kpiSimVerdict">Meningkatkan target ke 5.000 langkah akan menuntut konsistensi 37% lebih tinggi berdasarkan riwayat 30 hari Anda.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Chart Filters Bar -->
+            <div class="chart-controls-bar">
+                <div class="controls-title">
+                    <h3>Tren & Analitik Historis</h3>
+                    <p>Pilih rentang waktu visualisasi data</p>
+                </div>
+                <div class="range-selector" id="rangeSelector">
+                    <button class="range-btn" data-days="7">7 Hari</button>
+                    <button class="range-btn" data-days="14">14 Hari</button>
+                    <button class="range-btn active" data-days="30">30 Hari</button>
+                    <button class="range-btn" data-days="90">Semua</button>
+                </div>
+            </div>
+
+            <!-- Charts Grid Section -->
+            <section class="charts-section">
+                <div class="chart-card large-chart">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Tren Langkah & Aktivitas Harian</h2>
+                            <p class="card-subtitle">Riwayat langkah harian beserta target dan kalori aktif</p>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="stepsChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Body Battery & Level Stres</h2>
+                            <p class="card-subtitle">Fluktuasi energi pemulihan vs tingkat stres harian</p>
+                        </div>
+                        <div class="toggle-pill-group chart-mode-toggle" id="bbModeToggle">
+                            <button class="toggle-pill active" data-bb-mode="peak" type="button">Peak &amp; Stres</button>
+                            <button class="toggle-pill" data-bb-mode="balance" type="button">Charged vs Drained</button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="bodyBatteryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Kualitas & Durasi Tidur</h2>
+                            <p class="card-subtitle">Skor tidur dan total jam tidur malam</p>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="sleepChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Resting Heart Rate (RHR)</h2>
+                            <p class="card-subtitle">Detak jantung istirahat untuk memantau adaptasi kardio</p>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="rhrChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Recovery Correlation Section -->
+            <section class="correlation-section" id="recoveryCorrelationSection">
+                <div class="correlation-header">
+                    <div class="correlation-title-group">
+                        <div class="correlation-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                                <polyline points="13 2 13 9 20 9"></polyline>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Matriks Korelasi Pemulihan: Efisiensi Tidur vs Kesiapan Fisik</h2>
+                            <p class="section-subtitle">Hubungan dinamis antara kualitas tidur malam, pengisian Body Battery puncak pagi, dan Resting Heart Rate (RHR)</p>
+                        </div>
+                    </div>
+
+                    <div class="correlation-controls">
+                        <div class="toggle-pill-group" id="corrMetricToggle">
+                            <button class="toggle-pill active" data-metric="score" type="button">Skor Tidur (0–100)</button>
+                            <button class="toggle-pill" data-metric="duration" type="button">Durasi Tidur (Jam)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="correlation-grid">
+                    <!-- Correlation Chart Card -->
+                    <div class="chart-card correlation-chart-card">
+                        <div class="chart-container correlation-chart-container">
+                            <canvas id="recoveryCorrelationChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Editorial Insight Callout Card -->
+                    <div class="editorial-callout-card" id="recoveryInsightCard">
+                        <div class="callout-header">
+                            <span class="callout-badge" id="corrBadgeStatus">Korelasi Positif Terbukti (r = +0.43)</span>
+                            <span class="callout-window" id="corrWindowText">Analisis 30 Hari</span>
+                        </div>
+                        <h3 class="callout-title" id="corrHeadline">Tidur Berkualitas Tinggi Konsisten Mendongkrak Body Battery Pagi (+15.2 Poin)</h3>
+                        <p class="callout-narrative" id="corrNarrativeText">
+                            Data membuktikan bahwa malam dengan durasi tidur di atas 7 jam dan skor efisiensi tinggi menghasilkan puncak Body Battery rata-rata 71.6, dibandingkan hanya 56.4 saat tidur di bawah 5.5 jam. Setiap 1 jam tidur berkualitas menambah sekitar +9.9 poin energi pemulihan.
+                        </p>
+                        <div class="callout-stats-grid">
+                            <div class="callout-stat-item">
+                                <span class="cs-label">Rata-rata Tidur</span>
+                                <strong class="cs-val" id="corrAvgSleep">5.8 Jam</strong>
+                                <span class="cs-sub" id="corrAvgSleepScore">Skor 60</span>
+                            </div>
+                            <div class="callout-stat-item">
+                                <span class="cs-label">Peak Body Battery</span>
+                                <strong class="cs-val" id="corrAvgBB">61.6</strong>
+                                <span class="cs-sub" id="corrDeltaBB">+15 Poin Efek Tidur</span>
+                            </div>
+                            <div class="callout-stat-item">
+                                <span class="cs-label">Baseline RHR</span>
+                                <strong class="cs-val" id="corrAvgRHR">54 BPM</strong>
+                                <span class="cs-sub" id="corrRHRDelta">-2 BPM saat Tidur Nyenyak</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Sleep Architecture & Night Inspector -->
+            <section class="sleep-arch-section" id="sleepArchitectureSection">
+                <div class="sleep-arch-header">
+                    <div class="sleep-arch-title-group">
+                        <div class="sleep-arch-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                                <path d="M8 15h8"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Arsitektur Fase Tidur &amp; Inspektor Malam</h2>
+                            <p class="section-subtitle">Komposisi Deep, REM, Light, dan Awake per malam (klik bar atau pilih tanggal untuk inspeksi)</p>
+                        </div>
+                    </div>
+                    <div class="sleep-phase-legend">
+                        <span class="sleep-legend-item"><span class="sleep-legend-dot dot-deep"></span>Deep</span>
+                        <span class="sleep-legend-item"><span class="sleep-legend-dot dot-rem"></span>REM</span>
+                        <span class="sleep-legend-item"><span class="sleep-legend-dot dot-light"></span>Light</span>
+                        <span class="sleep-legend-item"><span class="sleep-legend-dot dot-awake"></span>Awake</span>
+                    </div>
+                </div>
+
+                <div class="sleep-arch-grid">
+                    <div class="sleep-chart-card">
+                        <div class="sleep-chart-container">
+                            <canvas id="sleepArchitectureChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="sleep-inspector-panel" id="sleepInspectorPanel">
+                        <div class="sleep-inspector-top">
+                            <span class="sleep-inspector-label">Night Inspector</span>
+                            <select id="sleepNightSelect" class="sleep-night-select" aria-label="Pilih Tanggal Malam Tidur"></select>
+                        </div>
+
+                        <div class="sleep-insp-kpis">
+                            <div class="sleep-insp-kpi">
+                                <span>Skor Tidur</span>
+                                <strong id="sleepInspScore">--</strong>
+                            </div>
+                            <div class="sleep-insp-kpi">
+                                <span>Durasi Tidur</span>
+                                <strong id="sleepInspTotal">--</strong>
+                            </div>
+                            <div class="sleep-insp-kpi">
+                                <span>Sleep Stress</span>
+                                <strong id="sleepInspStress">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="sleep-phase-bars">
+                            <div class="sleep-phase-row">
+                                <div class="sleep-phase-meta">
+                                    <span><span class="sleep-phase-name">Deep Sleep</span><span class="sleep-phase-target">Target 15–25%</span></span>
+                                    <span class="sleep-phase-val" id="sleepPhaseDeep">--</span>
+                                </div>
+                                <div class="sleep-phase-track"><div class="sleep-phase-fill phase-deep" id="sleepPhaseDeepFill" style="width: 0%;"></div></div>
+                            </div>
+                            <div class="sleep-phase-row">
+                                <div class="sleep-phase-meta">
+                                    <span><span class="sleep-phase-name">REM Sleep</span><span class="sleep-phase-target">Target 20–25%</span></span>
+                                    <span class="sleep-phase-val" id="sleepPhaseRem">--</span>
+                                </div>
+                                <div class="sleep-phase-track"><div class="sleep-phase-fill phase-rem" id="sleepPhaseRemFill" style="width: 0%;"></div></div>
+                            </div>
+                            <div class="sleep-phase-row">
+                                <div class="sleep-phase-meta">
+                                    <span><span class="sleep-phase-name">Light Sleep</span><span class="sleep-phase-target">Target 45–55%</span></span>
+                                    <span class="sleep-phase-val" id="sleepPhaseLight">--</span>
+                                </div>
+                                <div class="sleep-phase-track"><div class="sleep-phase-fill phase-light" id="sleepPhaseLightFill" style="width: 0%;"></div></div>
+                            </div>
+                            <div class="sleep-phase-row">
+                                <div class="sleep-phase-meta">
+                                    <span><span class="sleep-phase-name">Awake</span><span class="sleep-phase-target">Target &lt; 5%</span></span>
+                                    <span class="sleep-phase-val" id="sleepPhaseAwake">--</span>
+                                </div>
+                                <div class="sleep-phase-track"><div class="sleep-phase-fill phase-awake" id="sleepPhaseAwakeFill" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sleep Coaching & 14-Day Sleep Debt Panel -->
+                <div class="sleep-coaching-panel" id="sleepCoachingPanel">
+                    <div class="sleep-coaching-header">
+                        <div>
+                            <h3 class="sleep-coaching-title">Sleep Coaching: Sleep Debt 14 Hari &amp; Konsistensi Jadwal</h3>
+                            <p class="sleep-coaching-sub">Akumulasi hutang tidur EWMA, target jam tidur malam ini, dan stabilitas jadwal tidur/bangun</p>
+                        </div>
+                        <div class="sleep-coaching-kpis">
+                            <div class="sleep-coach-kpi">
+                                <span>Target Malam Ini</span>
+                                <strong id="sleepCoachingTonightVal">7j 30m</strong>
+                            </div>
+                            <div class="sleep-coach-kpi">
+                                <span>Sleep Debt Saat Ini</span>
+                                <strong id="sleepCoachingDebtVal">0m</strong>
+                            </div>
+                            <div class="sleep-coach-kpi">
+                                <span id="sleepCoachingConsistencyLabel">Konsistensi Jadwal</span>
+                                <strong id="sleepCoachingConsistencyVal">--</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sleep-debt-chart-wrap">
+                        <canvas id="sleepDebtChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Health Monitor Baselines Section (5 Morning Biometrics) -->
+            <section class="health-monitor-section" id="healthMonitorSection" aria-label="Health Monitor Baselines">
+                <div class="hm-header">
+                    <div class="hm-title-group">
+                        <div class="hm-icon">
+                            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Health Monitor Baselines (5 Biometrik Pagi)</h2>
+                            <p class="section-subtitle">Pemantauan deviasi pribadi terhadap rolling baseline 28 hari (Mean ± 1.0 SD)</p>
+                        </div>
+                    </div>
+                    <span class="hm-aggregate-badge" id="healthMonitorStatusBadge">Baseline Sedang Dikalibrasi</span>
+                </div>
+
+                <div class="health-monitor-grid" id="healthMonitorCardsGrid">
+                    <!-- Populated dynamically by JS -->
+                </div>
+
+                <div class="hm-hardware-footer" id="healthMonitorSkinTempNote">
+                    <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+                    </svg>
+                    <span>Skin Temp: <strong>Sensor Tidak Tersedia (Forerunner 165)</strong></span>
+                </div>
+            </section>
+
+            <!-- Interactive 90-Day Training Consistency & Telemetry Heatmap -->
+            <section class="telemetry-heatmap-section" id="telemetryHeatmapSection">
+                <div class="heatmap-header">
+                    <div class="heatmap-title-group">
+                        <div class="heatmap-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                <line x1="16" y1="2" x2="16" y2="6"/>
+                                <line x1="8" y1="2" x2="8" y2="6"/>
+                                <line x1="3" y1="10" x2="21" y2="10"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Kalender Konsistensi &amp; Telemetri 90 Hari</h2>
+                            <p class="section-subtitle">Klik sel tanggal mana saja untuk menginspeksi metrik harian dan membuka sesi latihan pada hari tersebut</p>
+                        </div>
+                    </div>
+
+                    <div class="toggle-pill-group" id="heatmapModeToggle">
+                        <button class="toggle-pill active" data-heatmap-mode="steps" type="button">Langkah &amp; Target</button>
+                        <button class="toggle-pill" data-heatmap-mode="workouts" type="button">Intensitas Latihan</button>
+                        <button class="toggle-pill" data-heatmap-mode="recovery" type="button">Skor Tidur &amp; Pemulihan</button>
+                    </div>
+                </div>
+
+                <div class="heatmap-controls-row">
+                    <span class="section-subtitle">Rentang 90 Hari (Senin – Minggu)</span>
+                    <div class="heatmap-summary-stats" id="heatmapSummaryStats" aria-live="polite"></div>
+                    <div class="heatmap-scale-legend" aria-hidden="true">
+                        <span>Rendah</span>
+                        <span class="heatmap-legend-swatch level-0"></span>
+                        <span class="heatmap-legend-swatch level-1"></span>
+                        <span class="heatmap-legend-swatch level-2"></span>
+                        <span class="heatmap-legend-swatch level-3"></span>
+                        <span class="heatmap-legend-swatch level-4"></span>
+                        <span>Optimal</span>
+                    </div>
+                </div>
+
+                <div class="heatmap-grid-scroll">
+                    <div class="heatmap-layout">
+                        <div class="heatmap-weekdays" aria-hidden="true">
+                            <span>Sen</span>
+                            <span>Sel</span>
+                            <span>Rab</span>
+                            <span>Kam</span>
+                            <span>Jum</span>
+                            <span>Sab</span>
+                            <span>Min</span>
+                        </div>
+                        <div class="heatmap-grid-col">
+                            <div class="heatmap-months" id="heatmapMonths" aria-hidden="true"></div>
+                            <div class="heatmap-grid" id="heatmapGrid" role="grid" aria-label="Kalender Konsistensi 90 Hari"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="heatmap-day-inspector" id="heatmapDayInspector" aria-live="polite">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </section>
+
+            <!-- Activities Section -->
+            <section class="activities-section">
+                <div class="activities-header">
+                    <div>
+                        <h2 class="section-title">Riwayat Aktivitas & Latihan</h2>
+                        <p class="section-subtitle">Daftar sesi olahraga yang tercatat pada Forerunner 165 Anda</p>
+                    </div>
+                    <div class="filter-pills" id="activityFilters">
+                        <button class="filter-pill active" data-type="all">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                            <span>Semua</span>
+                        </button>
+                        <button class="filter-pill" data-type="running">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l4-2 3 3 5-5"/><circle cx="14" cy="4" r="2"/><path d="M9 10l3-3 4 2 4 4"/></svg>
+                            <span>Lari</span>
+                        </button>
+                        <button class="filter-pill" data-type="cycling">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5L8.5 10H14l2.5 4.5"/><path d="M12 17.5V14l4-3.5"/></svg>
+                            <span>Sepeda</span>
+                        </button>
+                        <button class="filter-pill" data-type="strength_training">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M18 5v14M2 9v6M22 9v6M6 12h12"/></svg>
+                            <span>Strength</span>
+                        </button>
+                        <button class="filter-pill" data-type="walking">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.5"/><path d="M7 21l3-7 3 2 3 5"/><path d="M10 14l1-5 4 2 2 4"/></svg>
+                            <span>Jalan Kaki</span>
+                        </button>
+                        <button class="filter-pill" data-type="tennis_v2">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M6.3 6.3a8.5 8.5 0 0 1 0 11.4"/><path d="M17.7 6.3a8.5 8.5 0 0 0 0 11.4"/></svg>
+                            <span>Tenis</span>
+                        </button>
+                        <button class="filter-pill" data-type="paddelball">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18M12 3a9 9 0 0 1 0 18"/></svg>
+                            <span>Padel</span>
+                        </button>
+                        <button class="filter-pill" data-type="breathwork">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+                            <span>Breathwork</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- R2 Interactive Workout Toolbar -->
+                <div class="activity-toolbar" id="activityToolbar">
+                    <div class="activity-search-box">
+                        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="activitySearchInput" class="activity-search-input" placeholder="Cari aktivitas, olahraga, tanggal (cth: Lari, Sepeda, 2026-09)..." aria-label="Cari aktivitas">
+                        <button type="button" class="search-clear-btn" id="activitySearchClearBtn" aria-label="Hapus teks pencarian" style="display: none;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="activity-sort-box">
+                        <label for="activitySortSelect" class="sort-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 6h18M6 12h12M10 18h4"/>
+                            </svg>
+                            <span>Urutkan:</span>
+                        </label>
+                        <div class="sort-select-wrapper">
+                            <select id="activitySortSelect" class="activity-sort-select" aria-label="Urutkan daftar aktivitas">
+                                <option value="newest" selected>Terbaru</option>
+                                <option value="distance">Jarak Terjauh</option>
+                                <option value="calories">Kalori Tertinggi</option>
+                                <option value="hr">HR Tertinggi</option>
+                                <option value="duration">Durasi Terlama</option>
+                            </select>
+                            <svg class="sort-arrow-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="activity-compare-tray" id="activityCompareTray">
+                        <span class="compare-counter-pill" id="compareCounterPill">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+                            </svg>
+                            <span id="compareCounterText">Bandingkan: 0/2</span>
+                        </span>
+                        <button type="button" class="btn-clear-compare" id="activityClearCompareBtn" style="display: none;" title="Batalkan pilihan perbandingan">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- R2 Head-to-Head Compare Panel -->
+                <div class="activity-compare-panel" id="activityComparePanel" style="display: none;" aria-live="polite">
+                    <!-- Dynamically populated by JS renderComparePanel() -->
+                </div>
+
+                <div class="activities-grid" id="activitiesGrid">
+                    <!-- Dynamically populated via JS -->
+                </div>
+
+                <div class="activities-footer-bar" id="activitiesFooterBar">
+                    <span class="activity-results-count" id="activityResultsCount">--</span>
+                    <button type="button" class="load-more-activities-btn" id="loadMoreActivitiesBtn" style="display: none;">
+                        <span>Tampilkan Lebih Banyak</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: AI COACH DIAGNOSTICS & ACTION PLAN (SKILL ANALISIS) -->
+        <!-- =================================================================== -->
+        <main class="tab-content" id="tab-insights">
+            <!-- Readiness Summary Banner -->
+            <section class="readiness-banner" id="readinessBanner">
+                <div class="readiness-gauge-box">
+                    <div class="gauge-ring readiness-gauge" id="readinessRing">
+                        <span class="gauge-number" id="readinessScoreVal">76</span>
+                        <span class="gauge-label">Kesiapan Tubuh</span>
+                    </div>
+                </div>
+                <div class="readiness-info">
+                    <div class="verdict-header">
+                        <span class="readiness-status-badge" id="readinessBadge">Kondisi Prima: Adaptasi Aktif</span>
+                        <span class="readiness-date" id="readinessDate">Analisis Hari Ini</span>
+                    </div>
+                    <h2 class="verdict-title" id="verdictTitle">Pondasi Kardiovaskular Sangat Baik, Fokus Optimalisasi Pemulihan</h2>
+                    <p class="verdict-desc" id="verdictDesc">
+                        Resting Heart Rate Anda berada di level atlet (51-54 bpm) dan Fitness Age optimal (18 tahun). Namun, regenerasi seluler dan akumulasi energi harian masih terhambat oleh durasi tidur malam yang singkat serta fluktuasi langkah harian.
+                    </p>
+                    <div class="quick-stats-row">
+                        <div class="q-stat">
+                            <span class="q-label">Rata-rata Tidur (30H)</span>
+                            <strong class="q-val" id="avgSleepHoursStat">5.8 Jam</strong>
+                            <span class="q-status status-warning" id="sleepQualityBadge">Perlu +1.5 Jam</span>
+                        </div>
+                        <div class="q-stat">
+                            <span class="q-label">Vigorous Activity</span>
+                            <strong class="q-val" id="vigorousMinStat">28 Min / Mgg</strong>
+                            <span class="q-status status-warning" id="vigorousTargetBadge">Target 75 Min</span>
+                        </div>
+                        <div class="q-stat">
+                            <span class="q-label">VO2 Max Run</span>
+                            <strong class="q-val" id="vo2MaxStat">48.0 ml/kg/min</strong>
+                            <span class="q-status status-success" id="vo2CategoryBadge">Kategori Bagus</span>
+                        </div>
+                        <div class="q-stat">
+                            <span class="q-label">Baseline RHR</span>
+                            <strong class="q-val" id="rhrStat">52 BPM</strong>
+                            <span class="q-status status-success" id="rhrStatusBadge">Sangat Sehat</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive "What-If" Recovery & Readiness Simulator -->
+            <div id="tab-coach" class="tab-coach-alias" style="display:contents;">
+            <section class="whatif-simulator-section" id="whatIfSimulatorSection">
+                <div class="sim-header">
+                    <div class="sim-header-text">
+                        <div class="sim-icon-box">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="sim-title">Simulasi Pemulihan &amp; Kesiapan Tubuh ("What-If" Simulator)</h2>
+                            <p class="sim-subtitle">Eksplorasi proyeksi energi Body Battery dan Skor Kesiapan esok pagi berdasarkan durasi tidur dan beban stres harian</p>
+                        </div>
+                    </div>
+                    <div class="sim-verdict-badge badge-good" id="simCoachingVerdict">
+                        <span class="verdict-dot"></span>
+                        <span class="verdict-text">Baik: Rekomendasi Lari Aerobik Zona 2</span>
+                    </div>
+                </div>
+
+                <div class="sim-grid-layout">
+                    <!-- Interactive Controls Card -->
+                    <div class="sim-card sim-controls-card">
+                        <h3 class="sim-card-heading">Parameter Simulasi Malam Ini</h3>
+                        
+                        <!-- Slider 1: Planned Tonight Sleep Duration -->
+                        <div class="sim-input-group">
+                            <div class="sim-label-row">
+                                <label for="simSleepHoursSlider" class="sim-label">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                                    </svg>
+                                    Rencana Durasi Tidur Nanti Malam
+                                </label>
+                                <span class="sim-live-val" id="simSleepHoursVal">7.5 Jam</span>
+                            </div>
+                            <input type="range" class="sim-range-slider" id="simSleepHoursSlider" min="4.0" max="10.0" step="0.5" value="7.5" aria-label="Rencana Durasi Tidur Nanti Malam">
+                            <div class="sim-slider-scale">
+                                <span>4.0 jam (Defisit)</span>
+                                <span>7.5 jam (Target Garmin)</span>
+                                <span>10.0 jam (Maksimal)</span>
+                            </div>
+                        </div>
+
+                        <!-- Slider 2: Expected Daytime Stress Level -->
+                        <div class="sim-input-group">
+                            <div class="sim-label-row">
+                                <label for="simStressSlider" class="sim-label">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                                    </svg>
+                                    Ekspektasi Level Stres Siang Hari
+                                </label>
+                                <span class="sim-live-val" id="simStressVal">25 (Rendah)</span>
+                            </div>
+                            <input type="range" class="sim-range-slider" id="simStressSlider" min="10" max="80" step="5" value="25" aria-label="Ekspektasi Level Stres Siang Hari">
+                            <div class="sim-slider-scale">
+                                <span>10 (Sangat Tenang)</span>
+                                <span id="simStressAvgHint">25 (Rata-rata Anda: 32)</span>
+                                <span>80 (Stres Tinggi)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Projected Telemetry Outputs Card -->
+                    <div class="sim-card sim-results-card">
+                        <h3 class="sim-card-heading">Proyeksi Kondisi Fisiologis Besok Pagi</h3>
+                        
+                        <div class="sim-results-grid">
+                            <!-- Output 1: Tomorrow Morning Body Battery Peak -->
+                            <div class="sim-metric-tile">
+                                <div class="tile-header">
+                                    <span class="tile-label">Puncak Body Battery Besok Pagi</span>
+                                    <span class="tile-badge">Saat Bangun Tidur</span>
+                                </div>
+                                <div class="tile-val-row">
+                                    <span class="tile-val" id="simProjectedBB">91</span>
+                                    <span class="tile-unit">/ 100</span>
+                                </div>
+                                <div class="sim-progress-track">
+                                    <div class="sim-progress-bar sim-bb-bar" id="simBBProgressBar" style="width: 91%;"></div>
+                                </div>
+                                <p class="tile-description" id="simBBDescription">Pengisian energi tinggi (+73 poin). Cadangan mencukupi untuk aktivitas harian penuh.</p>
+                            </div>
+
+                            <!-- Output 2: Projected Readiness Score -->
+                            <div class="sim-metric-tile">
+                                <div class="tile-header">
+                                    <span class="tile-label">Proyeksi Skor Kesiapan (Readiness)</span>
+                                    <span class="tile-badge">Indeks Sistem Saraf &amp; Otot</span>
+                                </div>
+                                <div class="tile-val-row">
+                                    <span class="tile-val" id="simProjectedReadiness">82</span>
+                                    <span class="tile-unit">/ 100</span>
+                                </div>
+                                <div class="sim-progress-track">
+                                    <div class="sim-progress-bar sim-readiness-bar" id="simReadinessProgressBar" style="width: 82%;"></div>
+                                </div>
+                                <p class="tile-description" id="simReadinessDescription">Kesiapan sistem kardiovaskular tinggi untuk menyerap beban latihan adaptif.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            </div>
+
+            <!-- Strain vs Recovery Insights, ACWR & Stress Monitor -->
+            <section class="strain-recovery-section" id="strainRecoverySection" aria-label="Analisis Strain vs Recovery dan Stress Monitor">
+                <div class="sr-header">
+                    <div class="sr-title-group">
+                        <div class="sr-icon-box">
+                            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Strain vs Recovery, ACWR &amp; Stress Monitor</h2>
+                            <p class="section-subtitle">Hubungan beban kardiovaskular harian (Day Strain 0–21) dengan Recovery keesokan pagi serta pemisahan stres pasif vs aktivitas</p>
+                        </div>
+                    </div>
+                    <div class="toggle-pill-group" id="strainRecoveryModeToggle">
+                        <button class="toggle-pill active" data-sr-mode="trend" type="button">Tren &amp; Optimal Band</button>
+                        <button class="toggle-pill" data-sr-mode="quadrant" type="button">Kuadran Strain vs Recovery</button>
+                    </div>
+                </div>
+
+                <div class="sr-grid">
+                    <div class="sr-chart-card">
+                        <div class="sr-chart-container">
+                            <canvas id="strainRecoveryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="stress-monitor-panel" id="stressMonitorPanel">
+                        <div class="sr-metrics-pair">
+                            <div class="sr-stat-card">
+                                <span class="sr-stat-label">ACWR (7H / 28H)</span>
+                                <div class="sr-stat-row">
+                                    <strong class="sr-stat-val" id="acwrValue">--</strong>
+                                    <span class="sr-status-badge" id="acwrStatusBadge">Kalibrasi Kronis</span>
+                                </div>
+                                <span class="sr-stat-sub" id="acwrMetaText">Menunggu minimal 14 hari beban latihan</span>
+                            </div>
+                            <div class="sr-stat-card">
+                                <span class="sr-stat-label">Korelasi Strain(t) → Recovery(t+1)</span>
+                                <div class="sr-stat-row">
+                                    <strong class="sr-stat-val" id="strainRecoveryPearsonVal">r = 0.00</strong>
+                                </div>
+                                <span class="sr-stat-sub" id="strainRecoveryPearsonDesc">Menghitung pasangan hari berurutan</span>
+                            </div>
+                        </div>
+
+                        <div class="stress-monitor-box">
+                            <div class="stress-box-header">
+                                <div>
+                                    <h3 class="stress-box-title">Stress Monitor (Pasif vs Aktivitas)</h3>
+                                    <span class="stress-box-sub" id="stressMonitorDateLabel">Memisahkan activity stress dari stres fisiologis pasif</span>
+                                </div>
+                                <span class="stress-ratio-badge" id="stressPassiveRatioBadge">Stres Pasif Tinggi: --</span>
+                            </div>
+                            <div class="stress-stacked-bar" id="stressMonitorStackedBar" aria-label="Distribusi Durasi Zona Stres">
+                                <!-- Populated dynamically -->
+                            </div>
+                            <div class="stress-legend-grid" id="stressMonitorLegend">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Daily Journal & Habit Impact Analysis -->
+            <section class="daily-journal-section" id="dailyJournalSection" aria-label="Jurnal Harian dan Analisis Dampak Kebiasaan">
+                <div class="journal-header">
+                    <div class="journal-title-group">
+                        <div class="journal-icon-box">
+                            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="section-title">Daily Journal &amp; Habit Impact Analysis</h2>
+                            <p class="section-subtitle">Catat kebiasaan harian dan rating energi subjektif untuk mengukur dampak nyata terhadap Recovery &amp; Skor Tidur esok hari</p>
+                        </div>
+                    </div>
+                    <div class="journal-io-actions">
+                        <button type="button" class="journal-secondary-btn" id="exportJournalBtn">
+                            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Export Jurnal JSON</span>
+                        </button>
+                        <button type="button" class="journal-secondary-btn" id="importJournalBtn">
+                            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            <span>Import Jurnal JSON</span>
+                        </button>
+                        <input type="file" id="importJournalFileInput" accept="application/json,.json" hidden>
+                    </div>
+                </div>
+
+                <div class="journal-grid">
+                    <!-- Left: Daily Check-in Form & Recent Entries -->
+                    <div class="journal-card">
+                        <form id="journalCheckinForm" class="journal-form" novalidate>
+                            <div class="journal-form-top">
+                                <div class="journal-field">
+                                    <label for="journalDateInput" class="journal-label">Tanggal Check-in</label>
+                                    <input type="date" id="journalDateInput" class="journal-date-input" aria-label="Tanggal Check-in Jurnal">
+                                </div>
+                                <div class="journal-status-hint" id="journalFormModeBadge">Entri Baru</div>
+                            </div>
+
+                            <div class="journal-field">
+                                <span class="journal-label">Tingkat Energi Harian (1–5)</span>
+                                <div class="journal-energy-pills" id="journalEnergyPills" role="group" aria-label="Tingkat Energi Harian">
+                                    <button type="button" class="energy-pill" data-energy="1" aria-pressed="false"><span>1</span><small>Sangat Lemah</small></button>
+                                    <button type="button" class="energy-pill" data-energy="2" aria-pressed="false"><span>2</span><small>Lelah</small></button>
+                                    <button type="button" class="energy-pill" data-energy="3" aria-pressed="false"><span>3</span><small>Netral</small></button>
+                                    <button type="button" class="energy-pill" data-energy="4" aria-pressed="false"><span>4</span><small>Bugar</small></button>
+                                    <button type="button" class="energy-pill" data-energy="5" aria-pressed="false"><span>5</span><small>Penuh Energi</small></button>
+                                </div>
+                            </div>
+
+                            <div class="journal-field">
+                                <span class="journal-label">Kebiasaan &amp; Faktor Harian</span>
+                                <div class="journal-preset-grid" id="journalPresetTagsGrid">
+                                    <button type="button" class="journal-tag-chip" data-tag="late_caffeine" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+                                        <span>Kafein Sore (&gt;14:00)</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="late_workout" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                                        <span>Olahraga Malam</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="alcohol" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8"/><path d="M12 15v7"/><path d="M7 2h10l-1.2 7.2A4 4 0 0 1 12 15a4 4 0 0 1-3.8-5.8Z"/></svg>
+                                        <span>Alkohol</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="magnesium" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+                                        <span>Suplemen/Magnesium</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="high_work_stress" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                                        <span>Stres Kerja Tinggi</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="good_hydration" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                                        <span>Hidrasi Cukup</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="illness_fatigue" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+                                        <span>Gejala Sakit/Lelah</span>
+                                    </button>
+                                    <button type="button" class="journal-tag-chip" data-tag="late_meal" aria-pressed="false">
+                                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                                        <span>Makan Malam Larut</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="journal-field">
+                                <label for="journalCustomTagInput" class="journal-label">Tag Kustom (opsional, pisahkan koma)</label>
+                                <input type="text" id="journalCustomTagInput" class="journal-text-input" maxlength="200" placeholder="cth: Sauna 15m, Stretching Malam">
+                            </div>
+
+                            <div class="journal-field">
+                                <div class="journal-label-row">
+                                    <label for="journalNoteInput" class="journal-label">Catatan Pribadi</label>
+                                    <span class="journal-char-count" id="journalNoteCounter">0 / 500</span>
+                                </div>
+                                <textarea id="journalNoteInput" class="journal-textarea" rows="3" maxlength="500" placeholder="Catat konteks tidur, kafein, atau kondisi tubuh hari ini..."></textarea>
+                            </div>
+
+                            <div class="journal-submit-row">
+                                <button type="submit" class="journal-save-btn" id="saveJournalBtn">
+                                    <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="20 6 9 17 4 12"/>
+                                    </svg>
+                                    <span>Simpan Entri</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="journal-recent-wrap">
+                            <h3 class="journal-sub-heading">Riwayat 7 Entri Terakhir</h3>
+                            <div class="journal-recent-list" id="journalRecentList">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Habit Impact Analysis -->
+                    <div class="journal-card" id="journalImpactPanel">
+                        <div class="journal-impact-top">
+                            <div>
+                                <h3 class="journal-sub-heading">Analisis Dampak Kebiasaan (Next-Day Impact)</h3>
+                                <p class="journal-impact-sub" id="journalImpactSummary">Membandingkan hari berjurnal WITH vs WITHOUT (gate N ≥ 5 di kedua grup)</p>
+                            </div>
+                            <div class="toggle-pill-group" id="journalImpactMetricToggle">
+                                <button class="toggle-pill active" data-impact-metric="recovery" type="button">Recovery %</button>
+                                <button class="toggle-pill" data-impact-metric="sleep" type="button">Skor Tidur</button>
+                            </div>
+                        </div>
+                        <div class="journal-impact-bars" id="journalImpactBarsList">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION A: WHAT NEEDS TO BE IMPROVED -->
+            <section class="analysis-block">
+                <div class="block-header">
+                    <div class="block-header-main">
+                        <div class="header-icon icon-red">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        </div>
+                        <div>
+                            <h2 class="block-title">1. Apa yang Perlu Ditingkatkan? (Diagnostik Data Garmin)</h2>
+                            <p class="block-subtitle">4 faktor utama penghambat performa maksimal berdasarkan data jam Forerunner 165 Anda</p>
+                        </div>
+                    </div>
+                    <div class="diagnostic-filter-pills" id="diagnosticFilterPills">
+                        <button class="diag-filter-pill active" data-diag-filter="all" type="button">Semua</button>
+                        <button class="diag-filter-pill" data-diag-filter="high" type="button">Prioritas Tinggi</button>
+                        <button class="diag-filter-pill" data-diag-filter="cardio_steps" type="button">Kardio &amp; Langkah</button>
+                    </div>
+                </div>
+
+                <div class="insights-grid" id="insightsGrid">
+                    <!-- Diagnostic 1: Sleep Architecture -->
+                    <div class="insight-card priority-high" data-diag-group="sleep">
+                        <div class="card-top-tag">
+                            <span class="tag-badge tag-high">Prioritas 1 (Krusial)</span>
+                            <span class="tag-metric" id="diagSleepMetric">Rata-rata Skor: 58 (Fair/Poor)</span>
+                        </div>
+                        <h3 class="insight-title">Arsitektur & Defisit Durasi Tidur Malam</h3>
+                        <p class="insight-body">
+                            Data menunjukkan durasi tidur Anda sering berkisar <strong>4.5 – 6.0 jam</strong> dengan waktu terbangun (<em>awake</em>) mencapai <strong>30-60 menit</strong>. Hal ini menyebabkan pengisian <em>Body Battery</em> saat bangun sering terhenti di angka <strong>55-70</strong> (seharusnya 85-100), memicu rasa lelah lebih cepat di sore hari.
+                        </p>
+                        <div class="insight-datapoints">
+                            <div class="dp-item"><span>Durasi Tidur Rata-rata:</span> <strong id="diagSleepAvg">5.8 Jam (Target: 7.5 Jam)</strong></div>
+                            <div class="dp-item"><span>Sleep Stress Rata-rata:</span> <strong>18-24 (Target: &lt; 15)</strong></div>
+                            <div class="dp-item"><span>Dampak:</span> <strong>Body Battery habis sebelum jam 19:00</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Diagnostic 2: Step Inconsistency -->
+                    <div class="insight-card priority-medium" data-diag-group="cardio_steps">
+                        <div class="card-top-tag">
+                            <span class="tag-badge tag-med">Prioritas 2</span>
+                            <span class="tag-metric" id="diagStepsMetric">Variansi: 900 s/d 10.800</span>
+                        </div>
+                        <h3 class="insight-title">Fluktuasi Ekstrem Langkah Harian (NEAT)</h3>
+                        <p class="insight-body">
+                            Terjadi pola <em>boom-and-bust</em> pada aktivitas non-olahraga: hari aktif mencapai <strong>9.000 - 10.800 langkah</strong>, namun pada hari kerja/istirahat anjlok ke <strong>900 - 1.800 langkah</strong>. Variasi ekstrem ini memperlambat peredaran darah mikro dan menurunkan sensitivitas insulin harian.
+                        </p>
+                        <div class="insight-datapoints">
+                            <div class="dp-item"><span>Rentang Langkah (90H):</span> <strong id="diagStepsRange">103 - 10.888 langkah</strong></div>
+                            <div class="dp-item"><span>Hari Tertinggi:</span> <strong>10.888 langkah</strong></div>
+                            <div class="dp-item"><span>Dampak:</span> <strong>Metabolisme basal tidak konsisten</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Diagnostic 3: Vigorous Minutes -->
+                    <div class="insight-card priority-medium" data-diag-group="cardio_steps">
+                        <div class="card-top-tag">
+                            <span class="tag-badge tag-med">Prioritas 3</span>
+                            <span class="tag-metric" id="diagVigorousMetric">28 Menit / 75 Menit</span>
+                        </div>
+                        <h3 class="insight-title">Defisit Menit Latihan Intensitas Tinggi (Vigorous Activity)</h3>
+                        <p class="insight-body">
+                            Data <em>Fitness Age</em> Garmin Anda mencatat rata-rata hari berolahraga intensif hanya <strong>1.3 hari/minggu</strong> dengan total <strong>28 menit intensif</strong>. Garmin merekomendasikan minimal <strong>3 hari dan 75 menit/minggu</strong> untuk membuka potensi maksimal VO2 Max ke atas angka 52.
+                        </p>
+                        <div class="insight-datapoints">
+                            <div class="dp-item"><span>Vigorous Days:</span> <strong id="diagVigorousDays">1.3 hari (Target: 3 hari)</strong></div>
+                            <div class="dp-item"><span>Vigorous Minutes:</span> <strong>28 min (Target: 75 min)</strong></div>
+                            <div class="dp-item"><span>Dampak:</span> <strong>Progres VO2 Max melandai di 48.0</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Diagnostic 4: Running Polarization -->
+                    <div class="insight-card priority-low" data-diag-group="cardio_steps">
+                        <div class="card-top-tag">
+                            <span class="tag-badge tag-info">Prioritas 4</span>
+                            <span class="tag-metric" id="diagRunMetric">Dominasi Zona 3/4</span>
+                        </div>
+                        <h3 class="insight-title">Kurangnya Volume Lari 'True Zone 2' (Aerobic Base)</h3>
+                        <p class="insight-body">
+                            Sesi lari Anda saat ini rata-rata 1.5 - 4.3 km dengan pace ~5:15 - 5:45/km yang sering kali mendorong HR masuk ke Zona 3 & 4 (140-165 BPM). Untuk menembus estimasi waktu 5K sub-24 menit dan jarak di atas 5 km, Anda memerlukan volume lari santai di Zona 2 murni (&lt; 136 BPM) untuk melipatgandakan kepadatan mitokondria.
+                        </p>
+                        <div class="insight-datapoints">
+                            <div class="dp-item"><span>Jarak Lari Terpanjang:</span> <strong id="diagRunLongest">4.32 KM</strong></div>
+                            <div class="dp-item"><span>Zona Dominan:</span> <strong>Zona 3 & 4 (Tempo/Threshold)</strong></div>
+                            <div class="dp-item"><span>Dampak:</span> <strong>Laktat lebih cepat menumpuk di atas 3 km</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION B: HOW TO IMPROVE (ACTIONABLE PROTOCOLS) -->
+            <section class="analysis-block">
+                <div class="block-header">
+                    <div class="header-icon icon-emerald">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div>
+                        <h2 class="block-title">2. Bagaimana Cara Meningkatkannya? (Rencana Aksi & Protokol)</h2>
+                        <p class="block-subtitle">Langkah taktis berbasis sains olahraga dan arsitektur pemulihan untuk diterapkan setiap hari</p>
+                    </div>
+                </div>
+
+                <div class="solutions-grid">
+                    <!-- Protocol 1: Sleep & Recovery -->
+                    <div class="solution-card">
+                        <div class="sol-header">
+                            <div class="sol-icon icon-sleep-sol">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/><path d="M2 20h20"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="sol-title">Protokol 1: Arsitektur Tidur & Body Battery Recharge</h3>
+                                <span class="sol-target">Target: Skor Tidur &gt; 75 & Bangun Tidur Body Battery &gt; 80</span>
+                            </div>
+                        </div>
+                        <ul class="action-steps">
+                            <li>
+                                <strong>Jendela Tidur Konsisten (23:00 - 06:30):</strong> Berikan kesempatan tubuh berada di tempat tidur minimal 7.5 jam untuk menyelesaikan 5 siklus tidur lengkap (REM & Deep Sleep).
+                            </li>
+                            <li>
+                                <strong>Cutoff Kafein Pukul 14:00:</strong> Kafein memiliki waktu paruh 6 jam di dalam darah yang secara langsung menaikkan <em>Sleep Stress</em> dan memotong durasi Deep Sleep.
+                            </li>
+                            <li>
+                                <strong>Digital Sunset (45 Menit Sebelum Tidur):</strong> Turunkan kecerahan layar gadget atau aktifkan mode malam untuk memicu pelepasan hormon melatonin alami.
+                            </li>
+                            <li>
+                                <strong>Makan Malam Ringan 2.5 Jam Sebelum Tidur:</strong> Menghindarkan lonjakan detak jantung saat lambung mencerna makanan di awal fase tidur.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Protocol 2: The Step Floor -->
+                    <div class="solution-card">
+                        <div class="sol-header">
+                            <div class="sol-icon icon-step-sol">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.5"/><path d="M7 21l3-7 3 2 3 5"/><path d="M10 14l1-5 4 2 2 4"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="sol-title">Protokol 2: Strategi 'Step Floor' 5.500 Langkah/Hari</h3>
+                                <span class="sol-target">Target: Tidak Ada Hari di Bawah 5.000 Langkah (Non-Negotiable)</span>
+                            </div>
+                        </div>
+                        <ul class="action-steps">
+                            <li>
+                                <strong>Terapkan Batas Bawah (Floor) Bukan Hanya Target (Ceiling):</strong> Tetapkan aturan bahwa sesibuk apapun hari kerja, langkah minimal tidak boleh kurang dari 5.000 langkah.
+                            </li>
+                            <li>
+                                <strong>Post-Meal Micro-Walk (10-15 Menit):</strong> Lakukan jalan santai setelah makan siang dan makan malam. Kebiasaan ini otomatis menambah +1.500 langkah dan memangkas lonjakan glukosa darah hingga 35%.
+                            </li>
+                            <li>
+                                <strong>Active Pomodoro Break:</strong> Setiap 60 menit duduk bekerja di laptop, bangun dan berjalan 2 menit untuk melancarkan sirkulasi vena kaki.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Protocol 3: Polarized Running & Strength -->
+                    <div class="solution-card">
+                        <div class="sol-header">
+                            <div class="sol-icon icon-run-sol">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l4-2 3 3 5-5"/><circle cx="14" cy="4" r="2"/><path d="M9 10l3-3 4 2 4 4"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="sol-title">Protokol 3: Metode Lari 80/20 & Periodisasi Strength</h3>
+                                <span class="sol-target">Target: Capai 75 Min Vigorous/Mgg & 5K Sub-25 Menit</span>
+                            </div>
+                        </div>
+                        <ul class="action-steps">
+                            <li>
+                                <strong>80% Sesi Lari di Zona 2 (Easy Aerobic Base):</strong> Lari 30-45 menit dengan BPM 118 – 136. Pace santai di mana Anda masih bisa bernapas lewat hidung atau berbicara penuh tanpa terputus.
+                            </li>
+                            <li>
+                                <strong>20% Sesi Lari di Zona 4 (Threshold / Interval):</strong> 1x seminggu lakukan sesi interval (misal: Warmup 5 min + 4x 400m cepat di Zona 4 (157-175 BPM) jeda 90s joging santai + Cooldown 5 min). Ini mencukupi kuota <em>Vigorous Minutes</em> Garmin.
+                            </li>
+                            <li>
+                                <strong>2x Sesi Strength & Core (15-20 Menit):</strong> Fokus pada Bodyweight Squat, Single-leg Calf Raises, Plank, dan Glute Bridges untuk meningkatkan <em>ankle stiffness</em> dan mencegah cedera lari.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Protocol 4: Stress Management -->
+                    <div class="solution-card">
+                        <div class="sol-header">
+                            <div class="sol-icon icon-stress-sol">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="sol-title">Protokol 4: Pengendalian Stres & Micro-Recovery</h3>
+                                <span class="sol-target">Target: Menahan Pengurasan Cepat Body Battery di Siang Hari</span>
+                            </div>
+                        </div>
+                        <ul class="action-steps">
+                            <li>
+                                <strong>Garmin Breathwork di Jam Stres Puncak (14:00 - 15:00):</strong> Jika jam tangan mendeteksi level stres &gt; 50, gunakan fitur Garmin <em>Relax & Focus (Short)</em> 3-5 menit untuk mengaktifkan saraf vagus parasimpatis.
+                            </li>
+                            <li>
+                                <strong>Hidrasi Terjadwal:</strong> Minum 300-500ml air setiap 2 jam untuk menjaga volume plasma darah agar Resting HR tetap stabil di angka 50-54 bpm.
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION C: IDEAL WEEKLY BLUEPRINT -->
+            <section class="analysis-block">
+                <div class="block-header">
+                    <div class="block-header-main">
+                        <div class="header-icon icon-teal">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        </div>
+                        <div>
+                            <h2 class="block-title">3. Template Jadwal Mingguan Ideal (Weekly Master Blueprint)</h2>
+                            <p class="block-subtitle">Struktur seimbang antara stimulus kardio, latihan beban, dan pemulihan sistem saraf</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="weekly-schedule-grid">
+                    <div class="day-plan-card" data-day-index="1">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Senin</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-easy">Easy Run (Zona 2)</h4>
+                        <p class="day-details">30 Menit Easy Run (HR &lt; 136 bpm) + 6.000 langkah harian.</p>
+                        <span class="day-focus">Fokus: Aerobic Base & Recovery</span>
+                        <button type="button" class="day-check-btn" data-day-check="1" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card" data-day-index="2">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Selasa</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-strength">Strength & Core</h4>
+                        <p class="day-details">20 Menit Strength Latihan Beban Tubuh / Dumbbell + Jalan Pasca Makan.</p>
+                        <span class="day-focus">Fokus: Ketahanan Otot Kaki & Core</span>
+                        <button type="button" class="day-check-btn" data-day-check="2" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card" data-day-index="3">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Rabu</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-rest">Active Recovery</h4>
+                        <p class="day-details">Jalan Kaki Santai 5.500 langkah + Sesi Garmin Breathwork 5 menit.</p>
+                        <span class="day-focus">Fokus: Recharging Body Battery</span>
+                        <button type="button" class="day-check-btn" data-day-check="3" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card" data-day-index="4">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Kamis</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-speed">Interval / Tempo (Zona 4)</h4>
+                        <p class="day-details">Warmup + 4x 400m Lari Cepat (HR 157-175) + Cooldown (Total 25-30m).</p>
+                        <span class="day-focus">Fokus: Peningkatan VO2 Max (Vigorous)</span>
+                        <button type="button" class="day-check-btn" data-day-check="4" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card" data-day-index="5">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Jumat</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-strength">Strength / Mobility</h4>
+                        <p class="day-details">15 Menit Mobility & Core + 6.000 langkah harian.</p>
+                        <span class="day-focus">Fokus: Fleksibilitas & Pencegahan Cedera</span>
+                        <button type="button" class="day-check-btn" data-day-check="5" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card highlight-day" data-day-index="6">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Sabtu</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-long">Long Easy Run (Zona 2)</h4>
+                        <p class="day-details">45-60 Menit Lari Santai Progresif (4.5 - 6.5 km, HR Zona 2 murni).</p>
+                        <span class="day-focus">Fokus: Ekspansi Jarak & Kapasitas Aerobik</span>
+                        <button type="button" class="day-check-btn" data-day-check="6" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                    <div class="day-plan-card" data-day-index="7">
+                        <div class="day-plan-top">
+                            <div class="day-tag">Minggu</div>
+                            <span class="day-today-badge">Hari Ini</span>
+                        </div>
+                        <h4 class="day-type type-rest">Full Rest & Sleep</h4>
+                        <p class="day-details">Tidur berkualitas 8 jam + Jalan santai ringan 5.000 langkah.</p>
+                        <span class="day-focus">Fokus: Regenerasi Otot Total</span>
+                        <button type="button" class="day-check-btn" data-day-check="7" aria-pressed="false">Tandai Selesai</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: PERFORMANCE, RACE PREDICTIONS, PRS & BADGES -->
+        <!-- =================================================================== -->
+        <main class="tab-content" id="tab-performance">
+            <!-- Fitness Age & Benchmark Card -->
+            <section class="performance-hero-card">
+                <div class="hero-left">
+                    <div class="badge-fage-circle">
+                        <span class="fage-number" id="perfFitnessAge">18</span>
+                        <span class="fage-text">Tahun</span>
+                    </div>
+                    <div class="hero-titles">
+                        <span class="hero-tag">Status Usia Kebugaran (Garmin Fitness Age)</span>
+                        <h2 class="hero-heading" id="perfHeroHeading">8 Tahun Lebih Muda dari Usia Asli</h2>
+                        <p class="hero-subtext" id="perfHeroSubtext">
+                            Usia Kronologis: <strong>26 Tahun</strong> • Fitness Age: <strong>18 Tahun</strong> • BMI: <strong>20.1 (Ideal)</strong> • Resting HR: <strong>51 BPM</strong>. Kebugaran kardio Anda berada di kelompok usia prima.
+                        </p>
+                    </div>
+                </div>
+                <div class="hero-right">
+                    <div class="hero-kpi-item">
+                        <span class="hk-label">VO2 Max (Lari)</span>
+                        <strong class="hk-val" id="perfVO2Max">48.0</strong>
+                        <span class="hk-sub">ml/kg/min (Bagus)</span>
+                    </div>
+                    <div class="hero-kpi-item">
+                        <span class="hk-label">Potensi Fitness Age</span>
+                        <strong class="hk-val" id="perfPotentialAge">18.0</strong>
+                        <span class="hk-sub">Tercapai Maksimal</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Race Predictions Grid -->
+            <section class="race-pred-section">
+                <div class="section-heading-row">
+                    <div>
+                        <h2 class="section-title">Prediksi Waktu Lomba Garmin Connect</h2>
+                        <p class="section-subtitle">Estimasi waktu tempuh terbaik berdasarkan algoritma VO2 Max & beban latihan jam Anda</p>
+                    </div>
+                </div>
+
+                <div class="race-grid">
+                    <div class="race-card">
+                        <div class="race-distance">5K</div>
+                        <div class="race-title">5 Kilometer Run</div>
+                        <div class="race-time" id="pred5KTime">27:45</div>
+                        <div class="race-pace" id="pred5KPace">Pace Est: 5:33 /km</div>
+                        <div class="race-status">Target Progresif: Sub-25m</div>
+                    </div>
+
+                    <div class="race-card">
+                        <div class="race-distance">10K</div>
+                        <div class="race-title">10 Kilometer Run</div>
+                        <div class="race-time" id="pred10KTime">1:00:19</div>
+                        <div class="race-pace" id="pred10KPace">Pace Est: 6:01 /km</div>
+                        <div class="race-status">Target Progresif: Sub-55m</div>
+                    </div>
+
+                    <div class="race-card">
+                        <div class="race-distance">21.1K</div>
+                        <div class="race-title">Half Marathon</div>
+                        <div class="race-time" id="predHMTime">2:18:08</div>
+                        <div class="race-pace" id="predHMPace">Pace Est: 6:32 /km</div>
+                        <div class="race-status">Pondasi Endurance Baik</div>
+                    </div>
+
+                    <div class="race-card">
+                        <div class="race-distance">42.2K</div>
+                        <div class="race-title">Full Marathon</div>
+                        <div class="race-time" id="predMTime">5:11:25</div>
+                        <div class="race-pace" id="predMPace">Pace Est: 7:22 /km</div>
+                        <div class="race-status">Estimasi Aerobik Jarak Jauh</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Race Pace & Checkpoint Split Calculator -->
+            <section class="race-pace-calculator-section" id="racePaceCalculatorSection">
+                <div class="calc-header">
+                    <div class="calc-icon-box">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="calc-title">Kalkulator Pace &amp; Split Waktu Lomba (Race Pace Calculator)</h2>
+                        <p class="calc-subtitle">Rencanakan target pace, waktu finish, dan estimasi checkpoint split berbasis prediksi Garmin Connect</p>
+                    </div>
+                </div>
+
+                <!-- Distance Selector Pills -->
+                <div class="distance-pills-container" id="raceDistancePills">
+                    <button type="button" class="dist-pill active" data-distance="5.0" data-pred-key="predicted_time_5k_sec" id="pill5K">
+                        <span class="dist-pill-name">5K</span>
+                        <span class="dist-pill-sub">5.00 km</span>
+                    </button>
+                    <button type="button" class="dist-pill" data-distance="10.0" data-pred-key="predicted_time_10k_sec" id="pill10K">
+                        <span class="dist-pill-name">10K</span>
+                        <span class="dist-pill-sub">10.00 km</span>
+                    </button>
+                    <button type="button" class="dist-pill" data-distance="21.0975" data-pred-key="predicted_time_half_marathon_sec" id="pillHM">
+                        <span class="dist-pill-name">Half Marathon</span>
+                        <span class="dist-pill-sub">21.10 km</span>
+                    </button>
+                    <button type="button" class="dist-pill" data-distance="42.195" data-pred-key="predicted_time_marathon_sec" id="pillM">
+                        <span class="dist-pill-name">Full Marathon</span>
+                        <span class="dist-pill-sub">42.20 km</span>
+                    </button>
+                </div>
+
+                <div class="calc-body-grid">
+                    <!-- Pacing Slider & Primary Metric Cards -->
+                    <div class="calc-panel calc-controls-box">
+                        <div class="calc-slider-block">
+                            <div class="slider-header-row">
+                                <label for="racePaceSlider" class="slider-label">Target Pace Rata-rata</label>
+                                <span class="slider-pace-badge" id="calcPacePerKm">5:34 /km</span>
+                            </div>
+                            <input type="range" class="race-slider" id="racePaceSlider" min="210" max="600" step="1" value="334" aria-label="Target Pace Rata-rata">
+                            <div class="slider-markers-row">
+                                <span>3:30 /km (Sprint)</span>
+                                <span id="garminPredictionNotice">Prediksi Garmin: 5:34 /km</span>
+                                <span>10:00 /km (Santai)</span>
+                            </div>
+                        </div>
+
+                        <div class="calc-kpis-grid">
+                            <div class="calc-kpi-card">
+                                <span class="ck-label">Estimasi Waktu Finish</span>
+                                <strong class="ck-val" id="calcFinishTime">27:50</strong>
+                                <span class="ck-sub" id="calcFinishSub">Prediksi Resmi: 27:51</span>
+                            </div>
+                            <div class="calc-kpi-card">
+                                <span class="ck-label">Rekomendasi Heart Rate Zone</span>
+                                <strong class="ck-val" id="calcHRZone">Zona 4 • Threshold / Ambang Laktat</strong>
+                                <span class="ck-sub">Target laju detak jantung: 152–167 BPM</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Checkpoint Splits Table Panel -->
+                    <div class="calc-panel calc-splits-box">
+                        <div class="splits-box-header">
+                            <h3 class="sb-title">Tabel Estimasi Split Checkpoint</h3>
+                            <span class="sb-sub">Waktu kumulatif di setiap penanda jarak rute</span>
+                        </div>
+                        <div class="splits-table-scroll">
+                            <table class="splits-table" id="raceSplitsTable" aria-label="Tabel estimasi split checkpoint lomba">
+                                <thead>
+                                    <tr>
+                                        <th>Checkpoint</th>
+                                        <th>Jarak Kumulatif</th>
+                                        <th>Waktu Split Segmen</th>
+                                        <th>Waktu Kumulatif (Elapsed)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="raceSplitsBody">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Training Load & Sport Mix Analytics -->
+            <section class="training-analytics-section" id="trainingAnalyticsSection">
+                <div class="section-heading-row">
+                    <div>
+                        <h2 class="section-title">Matriks Beban Latihan &amp; Distribusi Olahraga</h2>
+                        <p class="section-subtitle">Hubungan dampak Aerobik vs Anaerobik tiap sesi (klik titik untuk detail) serta proporsi aktivitas &amp; Zona HR</p>
+                    </div>
+                    <div class="perf-azm-pill" id="perfWeeklyAzmPill">AZM Minggu Ini: 0 / 150 • 7H: 0 AZM</div>
+                </div>
+
+                <div class="training-analytics-grid">
+                    <div class="training-subcard">
+                        <div>
+                            <h3 class="training-subcard-title">Aerobic vs Anaerobic Training Effect Matrix</h3>
+                            <p class="training-subcard-sub">Klik titik sesi latihan untuk membuka detail lengkap di modal</p>
+                        </div>
+                        <div class="scatter-chart-container">
+                            <canvas id="trainingLoadScatterChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="training-subcard">
+                        <div>
+                            <h3 class="training-subcard-title">Distribusi Olahraga &amp; Zona HR</h3>
+                            <p class="training-subcard-sub">Proporsi sesi, total jam, kalori, dan zona detak jantung rata-rata</p>
+                        </div>
+                        <div class="sport-dist-list" id="sportDistributionList">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Personal Records (PRs) Section -->
+            <section class="prs-section">
+                <div class="section-heading-row">
+                    <div>
+                        <h2 class="section-title">Rekor Pribadi Resmi (Personal Records)</h2>
+                        <p class="section-subtitle">Pencapaian waktu dan jarak terbaik yang tersimpan di profil Garmin Anda</p>
+                    </div>
+                </div>
+
+                <div class="prs-grid" id="prsGrid">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </section>
+
+            <!-- Badges Gallery Section -->
+            <section class="badges-section">
+                <div class="section-heading-row">
+                    <div>
+                        <h2 class="section-title" id="badgesSectionTitle">Koleksi Badge Pencapaian (25 Badge)</h2>
+                        <p class="section-subtitle">Penghargaan dan milestone kebugaran yang telah berhasil Anda buka</p>
+                    </div>
+                </div>
+
+                <div class="badges-grid" id="badgesGrid">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="dashboard-footer">
+            <div class="footer-left">
+                <span>Database: <code>data/garmin_database.sqlite</code> (Google Drive Multi-Device Synced)</span>
+            </div>
+            <div class="footer-right">
+                <span id="footerSyncTime">Terakhir diperbarui: 21 Des 2026, 06:46 WIB</span>
+            </div>
+        </footer>
+    </div> <!-- .dashboard-wrapper -->
+
+    <!-- Activity Detail Modal Dialog (Accessible, Zoom-Safe, Editorial Sandstone Theme) -->
+    <div class="modal-backdrop" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="modalActivityTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <!-- Modal Header -->
+            <header class="modal-header">
+                <div class="modal-header-meta">
+                    <div class="modal-type-badge" id="modalActivityBadge">
+                        <!-- Dynamic Monoline SVG + Sport Name -->
+                    </div>
+                    <div class="modal-title-group">
+                        <h2 class="modal-title" id="modalActivityTitle">Detail Aktivitas</h2>
+                        <div class="modal-subtitle-row">
+                            <span class="modal-subtitle" id="modalActivityTime">--</span>
+                            <span class="modal-location-tag" id="modalActivityLocation" style="display: none;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                <span id="modalLocationText">--</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-header-actions">
+                    <button class="modal-nav-btn" id="modalPrevBtn" type="button" aria-label="Aktivitas sebelumnya" title="Sebelumnya (Panah Kiri)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <button class="modal-nav-btn" id="modalNextBtn" type="button" aria-label="Aktivitas berikutnya" title="Berikutnya (Panah Kanan)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                    <button class="modal-close-btn" id="modalCloseBtn" type="button" aria-label="Tutup detail aktivitas" title="Tutup (Esc)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Modal Scrollable Content Body -->
+            <div class="modal-body">
+                <!-- Primary Metrics Grid -->
+                <section class="modal-section">
+                    <h3 class="modal-section-title">Metrik Utama Sesi</h3>
+                    <div class="modal-metrics-grid">
+                        <div class="m-metric-card">
+                            <div class="m-metric-icon icon-sky">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path><circle cx="18" cy="5" r="3"></circle></svg>
+                            </div>
+                            <div class="m-metric-content">
+                                <span class="m-metric-lbl">Total Jarak</span>
+                                <strong class="m-metric-val" id="modalValDistance">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="m-metric-card">
+                            <div class="m-metric-icon icon-emerald">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            </div>
+                            <div class="m-metric-content">
+                                <span class="m-metric-lbl">Durasi Latihan</span>
+                                <strong class="m-metric-val" id="modalValDuration">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="m-metric-card">
+                            <div class="m-metric-icon icon-amber">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 10"></polyline></svg>
+                            </div>
+                            <div class="m-metric-content">
+                                <span class="m-metric-lbl" id="modalLblPace">Pace Rata-rata</span>
+                                <strong class="m-metric-val" id="modalValPace">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="m-metric-card">
+                            <div class="m-metric-icon icon-coral">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                            </div>
+                            <div class="m-metric-content">
+                                <span class="m-metric-lbl">Kalori Aktif</span>
+                                <strong class="m-metric-val" id="modalValCalories">--</strong>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Physiological Heart Rate & Elevation Section -->
+                <section class="modal-section">
+                    <h3 class="modal-section-title">Kardio & Elevasi</h3>
+                    <div class="modal-physio-grid">
+                        <div class="m-physio-card">
+                            <div class="m-physio-header">
+                                <div class="m-physio-title-row">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a61f31" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+                                    <span>Detak Jantung (Heart Rate)</span>
+                                </div>
+                                <span class="m-physio-tag" id="modalHRZoneTag">Zona Latihan</span>
+                            </div>
+                            <div class="m-hr-display-row">
+                                <div class="m-hr-item">
+                                    <span class="m-hr-lbl">Rata-rata</span>
+                                    <span class="m-hr-val"><strong id="modalValAvgHR">--</strong> <small>bpm</small></span>
+                                </div>
+                                <div class="m-hr-divider"></div>
+                                <div class="m-hr-item">
+                                    <span class="m-hr-lbl">Maksimum</span>
+                                    <span class="m-hr-val"><strong id="modalValMaxHR">--</strong> <small>bpm</small></span>
+                                </div>
+                            </div>
+                            <div class="modal-hr-zone-bar" id="modalHRZoneBar" aria-label="Distribusi 5 Zona Detak Jantung">
+                                <!-- Populated dynamically via JS -->
+                            </div>
+                        </div>
+
+                        <div class="m-physio-card">
+                            <div class="m-physio-header">
+                                <div class="m-physio-title-row">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1a5470" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"></path></svg>
+                                    <span>Elevasi & Langkah</span>
+                                </div>
+                            </div>
+                            <div class="m-hr-display-row">
+                                <div class="m-hr-item">
+                                    <span class="m-hr-lbl">Kenaikan Elevasi</span>
+                                    <span class="m-hr-val"><strong id="modalValElevation">--</strong></span>
+                                </div>
+                                <div class="m-hr-divider"></div>
+                                <div class="m-hr-item">
+                                    <span class="m-hr-lbl">Total Langkah</span>
+                                    <span class="m-hr-val"><strong id="modalValSteps">--</strong></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Training Effect & Adaptasi Fisiologis -->
+                <section class="modal-section">
+                    <div class="modal-te-header-row">
+                        <div class="modal-section-title-with-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                            <h3 class="modal-section-title">Training Effect & Adaptasi</h3>
+                        </div>
+                        <span class="modal-te-badge" id="modalTEBadge">AEROBIC_BASE</span>
+                    </div>
+
+                    <div class="modal-te-container">
+                        <!-- Aerobic Bar -->
+                        <div class="te-bar-item">
+                            <div class="te-bar-label-row">
+                                <span class="te-bar-title">Aerobic Training Effect</span>
+                                <strong class="te-bar-score" id="modalValAerobicTE">0.0 / 5.0</strong>
+                            </div>
+                            <div class="te-progress-track">
+                                <div class="te-progress-fill te-aerobic-fill" id="modalBarAerobicTE" style="width: 0%;"></div>
+                            </div>
+                            <span class="te-bar-hint" id="modalHintAerobicTE">Dampak Aerobik</span>
+                        </div>
+
+                        <!-- Anaerobic Bar -->
+                        <div class="te-bar-item">
+                            <div class="te-bar-label-row">
+                                <span class="te-bar-title">Anaerobic Training Effect</span>
+                                <strong class="te-bar-score" id="modalValAnaerobicTE">0.0 / 5.0</strong>
+                            </div>
+                            <div class="te-progress-track">
+                                <div class="te-progress-fill te-anaerobic-fill" id="modalBarAnaerobicTE" style="width: 0%;"></div>
+                            </div>
+                            <span class="te-bar-hint" id="modalHintAnaerobicTE">Dampak Anaerobik</span>
+                        </div>
+
+                        <!-- TE Editorial Note -->
+                        <div class="te-editorial-card" id="modalTEEditorial">
+                            <p id="modalTEDesc">Analisis fisiologis dampak sesi olahraga terhadap kapasitas pemulihan dan ambang laktat tubuh Anda.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboardToast" class="dashboard-toast" role="status" aria-live="polite"></div>
+
+    <!-- Script Data Bundles (Enables instant loading on file:// and offline) -->
+    <script src="dashboard_data.js"></script>
+    <script src="../data/dashboard_data.js"></script>
+    <!-- Main App Script -->
+    <script src="app.js?v=20261219ui"></script>
+</body>
+</html>
