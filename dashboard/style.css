@@ -140,6 +140,9 @@
     --comparing-bg: rgba(158, 59, 24, 0.07);
     --comparing-shadow: 0 0 12px rgba(158, 59, 24, 0.14);
     --checked-day-bg: rgba(19, 94, 66, 0.07);
+    --delta-tie-fg: var(--text-muted);
+    --kpi-cue-hover-fg: var(--accent-sky);
+    --activity-hover-bg: var(--bg-card-hover);
 }
 
 * {
@@ -2685,7 +2688,7 @@ body::after {
 .activity-item:hover {
     transform: translateY(-2px);
     border-color: var(--border-light);
-    background: var(--bg-card-hover);
+    background: var(--activity-hover-bg);
     box-shadow: var(--shadow-sm);
 }
 
@@ -2849,6 +2852,7 @@ body::after {
 .kpi-card:hover .kpi-cue-pill {
     background: var(--tint-terracotta-hover);
     border-color: var(--accent-sky);
+    color: var(--kpi-cue-hover-fg);
 }
 
 /* KPI Drilldown Panel */
@@ -3532,7 +3536,7 @@ body::after {
 
 .delta-badge.tie {
     background: var(--track-bg);
-    color: var(--text-muted);
+    color: var(--delta-tie-fg);
 }
 
 /* ==========================================================================
@@ -5806,6 +5810,14 @@ body::after {
     box-shadow: 0 0 0 2px var(--accent-pine-bg);
 }
 
+input::placeholder,
+textarea::placeholder,
+.journal-text-input::placeholder,
+.journal-textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
 .journal-energy-pills {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -6397,16 +6409,16 @@ html[data-theme="whoop-dark"] {
     --accent-pine-bg: rgba(34, 211, 124, 0.14);
     --accent-terracotta: #f08050;
     --accent-terracotta-vivid: #ff9466;
-    --accent-terracotta-bg: rgba(240, 128, 80, 0.14);
+    --accent-terracotta-bg: rgba(240, 128, 80, 0.13);
     --accent-fjord: #38a9ea;
     --accent-fjord-vivid: #56b9f2;
-    --accent-fjord-bg: rgba(56, 169, 234, 0.14);
+    --accent-fjord-bg: rgba(56, 169, 234, 0.13);
     --accent-ochre: #f2cc26;
     --accent-ochre-vivid: #ffde00;
     --accent-ochre-bg: rgba(242, 204, 38, 0.14);
-    --accent-oxblood: #ff6b7c;
-    --accent-oxblood-vivid: #ff8594;
-    --accent-oxblood-bg: rgba(255, 107, 124, 0.15);
+    --accent-oxblood: #ff7585;
+    --accent-oxblood-vivid: #ff8c9a;
+    --accent-oxblood-bg: rgba(255, 117, 133, 0.14);
     --accent-bronze: #c4b8a6;
     --accent-stone-vivid: #a89f91;
     --accent-bronze-bg: rgba(196, 184, 166, 0.15);
@@ -6430,7 +6442,7 @@ html[data-theme="whoop-dark"] {
     --tint-pine-soft: rgba(34, 211, 124, 0.10);
     --tint-pine-band: rgba(34, 211, 124, 0.22);
     --tint-terracotta-soft: rgba(240, 128, 80, 0.10);
-    --tint-terracotta-hover: rgba(240, 128, 80, 0.22);
+    --tint-terracotta-hover: rgba(240, 128, 80, 0.16);
     --tint-oxblood-hover: rgba(255, 107, 124, 0.22);
     --heatmap-l0-bg: #1a212a;
     --heatmap-l0-border: rgba(235, 241, 245, 0.09);
@@ -6482,6 +6494,9 @@ html[data-theme="whoop-dark"] {
     --comparing-bg: #181c22;
     --comparing-shadow: 0 0 14px rgba(240, 128, 80, 0.20);
     --checked-day-bg: #15221f;
+    --delta-tie-fg: var(--text-secondary);
+    --kpi-cue-hover-fg: var(--accent-terracotta-vivid);
+    --activity-hover-bg: #181f28;
     --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.38);
     --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.55);
 }
