@@ -6117,11 +6117,19 @@ body::after {
     /* Tables, Controls, Pills & Toolbars */
     .splits-table {
         min-width: 0;
-        font-size: 0.74rem;
+        width: 100%;
+        table-layout: fixed;
+        font-size: 0.72rem;
     }
-    .splits-table th,
+    .splits-table th {
+        font-size: 0.64rem;
+        line-height: 1.2;
+        padding: 6px 4px;
+        overflow-wrap: break-word;
+    }
     .splits-table td {
-        padding: 7px 6px;
+        padding: 6px 4px;
+        overflow-wrap: break-word;
     }
     .compare-table {
         min-width: 360px;

@@ -317,6 +317,7 @@ if (typeof document !== "undefined") {
         setupWhatIfSimulator();
         setupRacePaceCalculator();
         setupSpotlightAndTilt();
+        setupChartBreakpointResize();
         loadDashboardData();
 
         // Auto-sync polling every 15 seconds so new data is picked up immediately when sync finishes
@@ -336,6 +337,48 @@ if (typeof document !== "undefined") {
     });
 }
 
+function resizeChartsSafely(charts) {
+    const runResize = () => {
+        charts.forEach(chart => {
+            if (chart && typeof chart.resize === "function") {
+                try {
+                    chart.resize();
+                } catch (e) {
+                    // Ignore resize failures in headless/mock contexts
+                }
+            }
+        });
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(runResize);
+    } else {
+        runResize();
+    }
+}
+
+function setupChartBreakpointResize() {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    let lastCompact = isCompactViewport();
+    let lastNarrow = isVeryNarrowViewport();
+    let resizeTimer = null;
+
+    window.addEventListener("resize", () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            const nextCompact = isCompactViewport();
+            const nextNarrow = isVeryNarrowViewport();
+            if (nextCompact !== lastCompact || nextNarrow !== lastNarrow) {
+                lastCompact = nextCompact;
+                lastNarrow = nextNarrow;
+                if (dashboardData) {
+                    renderChartsOverview();
+                    renderTrainingLoadScatterChart(dashboardData && dashboardData.activities ? dashboardData.activities : []);
+                }
+            }
+        }, 160);
+    });
+}
+
 function switchToTab(tabId) {
     const tabButtons = document.querySelectorAll(".tab-btn");
     const tabContents = document.querySelectorAll(".tab-content");
@@ -352,6 +395,21 @@ function switchToTab(tabId) {
     const targetContent = document.getElementById(tabId);
     if (targetContent) {
         targetContent.classList.add("active");
+    }
+    if (tabId === "tab-overview") {
+        resizeChartsSafely([
+            stepsChart,
+            bodyBatteryChart,
+            sleepChart,
+            rhrChart,
+            recoveryCorrelationChart,
+            sleepArchitectureChart,
+            sleepDebtChart
+        ]);
+    } else if (tabId === "tab-insights") {
+        resizeChartsSafely([strainRecoveryChart]);
+    } else if (tabId === "tab-performance") {
+        resizeChartsSafely([trainingLoadScatterChart]);
     }
     setupSpotlightAndTilt();
 }
@@ -696,6 +754,14 @@ function renderChartsOverview() {
         renderSleepCoachingPanel(latestAnalyticsResult);
         renderStrainRecoverySection(latestAnalyticsResult);
     }
+}
+
+function isCompactViewport() {
+    return typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 640;
+}
+
+function isVeryNarrowViewport() {
+    return typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 480;
 }
 
 // Chart.js Custom Options & Warm Sandstone & Alpine Pine Theming
@@ -1219,6 +1285,11 @@ function renderStepsChart(history) {
     const calorieData = history.map(d => d.active_calories != null ? Number(d.active_calories) : 0);
     const stepBarColors = stepsData.map((s, idx) => s >= goalData[idx] ? '#135e42' : 'rgba(19, 94, 66, 0.42)');
 
+    const compact = isCompactViewport();
+    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
+    const yTicks = compact ? { font: { size: 10 } } : undefined;
+    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12, font: { size: 11 } };
+
     if (stepsChart) stepsChart.destroy();
 
     stepsChart = new Chart(ctx, {
@@ -1264,13 +1335,13 @@ function renderStepsChart(history) {
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                legend: { position: 'top', labels: legendLabels },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
-                y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' } },
-                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false } }
+                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
+                y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) },
+                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, ...(yTicks ? { ticks: yTicks } : {}) }
             }
         }
     });
@@ -1287,6 +1358,10 @@ function renderBodyBatteryChart(history) {
     hideChartOfflineFallback(canvas);
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
     const labels = history.map(d => formatDateLabel(d.calendar_date));
+    const compact = isCompactViewport();
+    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
+    const yTicks = compact ? { font: { size: 10 } } : undefined;
+    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
 
     if (bodyBatteryChart) bodyBatteryChart.destroy();
 
@@ -1338,12 +1413,12 @@ function renderBodyBatteryChart(history) {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { position: 'top', labels: { boxWidth: 12 } },
+                    legend: { position: 'top', labels: legendLabels },
                     tooltip: { ...CHART_TOOLTIP_STYLE }
                 },
                 scales: {
-                    x: { stacked: true, grid: { display: false } },
-                    y: { stacked: true, grid: { color: 'rgba(25, 33, 28, 0.08)' } }
+                    x: { stacked: true, grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
+                    y: { stacked: true, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
                 }
             }
         });
@@ -1394,12 +1469,12 @@ function renderBodyBatteryChart(history) {
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 12 } },
+                legend: { position: 'top', labels: legendLabels },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
-                y: { min: 0, max: 100, grid: { color: 'rgba(25, 33, 28, 0.08)' } }
+                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
+                y: { min: 0, max: 100, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
             }
         }
     });
@@ -1421,6 +1496,10 @@ function renderSleepChart(history) {
         const sec = d.sleeping_seconds != null ? Number(d.sleeping_seconds) : (d.total_sleep_sec != null ? Number(d.total_sleep_sec) : null);
         return (sec != null && sec > 0) ? Number((sec / 3600).toFixed(1)) : null;
     });
+    const compact = isCompactViewport();
+    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
+    const yTicks = compact ? { font: { size: 10 } } : undefined;
+    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
 
     if (sleepChart) sleepChart.destroy();
 
@@ -1454,13 +1533,13 @@ function renderSleepChart(history) {
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 12 } },
+                legend: { position: 'top', labels: legendLabels },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
-                y: { min: 0, max: 100, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' } },
-                y1: { min: 0, max: 12, position: 'right', grid: { drawOnChartArea: false } }
+                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
+                y: { min: 0, max: 100, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) },
+                y1: { min: 0, max: 12, position: 'right', grid: { drawOnChartArea: false }, ...(yTicks ? { ticks: yTicks } : {}) }
             }
         }
     });
@@ -1485,6 +1564,10 @@ function renderRHRChart(history) {
         'rgba(201, 42, 62, 0.02)',
         'rgba(201, 42, 62, 0.10)'
     );
+    const compact = isCompactViewport();
+    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
+    const yTicks = compact ? { font: { size: 10 } } : undefined;
+    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
 
     if (rhrChart) rhrChart.destroy();
 
@@ -1510,12 +1593,12 @@ function renderRHRChart(history) {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 12 } },
+                legend: { position: 'top', labels: legendLabels },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
-                y: { suggestedMin: 45, suggestedMax: 65, grid: { color: 'rgba(25, 33, 28, 0.08)' } }
+                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
+                y: { suggestedMin: 45, suggestedMax: 65, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
             }
         }
     });
@@ -1611,17 +1694,16 @@ function renderRecoveryCorrelationChart(history) {
         recoveryCorrelationChart.destroy();
     }
 
+    const compact = isCompactViewport();
+    const veryNarrow = isVeryNarrowViewport();
     const scales = {
         x: {
             grid: {
                 color: 'rgba(25, 33, 28, 0.08)'
             },
-            ticks: {
-                maxRotation: 45,
-                minRotation: 0,
-                autoSkip: true,
-                maxTicksLimit: 15
-            }
+            ticks: compact
+                ? { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 10 } }
+                : { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 15 }
         },
         y: {
             type: 'linear',
@@ -1629,10 +1711,11 @@ function renderRecoveryCorrelationChart(history) {
             min: 0,
             max: 100,
             title: {
-                display: true,
+                display: !veryNarrow,
                 text: isDurationMode ? 'Body Battery Puncak (0–100)' : 'Skor Tidur & Body Battery (0–100)',
                 color: '#435048'
             },
+            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
             grid: {
                 color: 'rgba(25, 33, 28, 0.08)'
             }
@@ -1643,10 +1726,11 @@ function renderRecoveryCorrelationChart(history) {
             min: 40,
             max: 70,
             title: {
-                display: true,
+                display: !veryNarrow,
                 text: 'Resting HR (BPM)',
                 color: '#a61f31'
             },
+            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
             grid: {
                 drawOnChartArea: false
             }
@@ -1660,10 +1744,11 @@ function renderRecoveryCorrelationChart(history) {
             min: 0,
             max: 12,
             title: {
-                display: true,
+                display: !veryNarrow,
                 text: 'Durasi Tidur (Jam)',
                 color: '#1a5470'
             },
+            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
             grid: {
                 drawOnChartArea: false
             }
@@ -1731,8 +1816,9 @@ function renderRecoveryCorrelationChart(history) {
                     position: 'top',
                     labels: {
                         usePointStyle: true,
-                        boxWidth: 8,
+                        boxWidth: compact ? 8 : 8,
                         boxHeight: 8,
+                        ...(compact ? { font: { size: 10 } } : {}),
                         color: '#435048'
                     }
                 },
@@ -3139,12 +3225,16 @@ function setupSpotlightAndTilt() {
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isTouchOnly = typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
     cards.forEach(card => {
         if (card._spotlightInitialized) return;
         card._spotlightInitialized = true;
 
         card.addEventListener('mousemove', (e) => {
+            if (isTouchOnly || (e && e.pointerType === 'touch')) return;
             const rect = card.getBoundingClientRect();
             const x = e.clientX - rect.left;
             const y = e.clientY - rect.top;
@@ -4547,6 +4637,8 @@ function renderSleepArchitectureChart(history) {
     const lightData = sleepArchHistoryCache.map(d => toHours(d.light_sleep_sec));
     const awakeData = sleepArchHistoryCache.map(d => toHours(d.awake_sec));
 
+    const compact = isCompactViewport();
+    const veryNarrow = isVeryNarrowViewport();
     if (sleepArchitectureChart) sleepArchitectureChart.destroy();
 
     sleepArchitectureChart = new Chart(ctx, {
@@ -4609,11 +4701,16 @@ function renderSleepArchitectureChart(history) {
                 }
             },
             scales: {
-                x: { stacked: true, grid: { display: false } },
+                x: {
+                    stacked: true,
+                    grid: { display: false },
+                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                },
                 y: {
                     stacked: true,
                     min: 0,
-                    title: { display: true, text: 'Jam', color: '#435048' },
+                    title: { display: !veryNarrow, text: 'Jam', color: '#435048' },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { color: 'rgba(25, 33, 28, 0.08)' }
                 }
             }
@@ -5100,6 +5197,8 @@ function renderTrainingLoadScatterChart(activities) {
         };
     });
 
+    const compact = isCompactViewport();
+    const veryNarrow = isVeryNarrowViewport();
     if (trainingLoadScatterChart) trainingLoadScatterChart.destroy();
 
     trainingLoadScatterChart = new Chart(ctx, {
@@ -5120,7 +5219,7 @@ function renderTrainingLoadScatterChart(activities) {
                 }
             },
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+                legend: { position: 'top', labels: { boxWidth: 10, font: { size: compact ? 10 : 11 } } },
                 tooltip: {
                     ...CHART_TOOLTIP_STYLE,
                     callbacks: {
@@ -5137,13 +5236,24 @@ function renderTrainingLoadScatterChart(activities) {
                 x: {
                     min: 0,
                     max: 5,
-                    title: { display: true, text: 'Aerobic Training Effect', color: '#435048' },
+                    title: {
+                        display: true,
+                        text: veryNarrow ? 'Aerobic TE' : 'Aerobic Training Effect',
+                        color: '#435048',
+                        ...(compact ? { font: { size: 10 } } : {})
+                    },
+                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } } } : {}),
                     grid: { color: 'rgba(25, 33, 28, 0.08)' }
                 },
                 y: {
                     min: 0,
                     max: 5,
-                    title: { display: true, text: 'Anaerobic Training Effect', color: '#435048' },
+                    title: {
+                        display: !veryNarrow,
+                        text: 'Anaerobic Training Effect',
+                        color: '#435048'
+                    },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { color: 'rgba(25, 33, 28, 0.08)' }
                 }
             }
@@ -5762,6 +5872,8 @@ function renderSleepCoachingPanel(res) {
     const barColors = balanceData.map(v => v === null ? "rgba(25,33,28,0.08)" : (v >= 0 ? "rgba(19, 94, 66, 0.78)" : "rgba(166, 31, 49, 0.78)"));
     const debtData = rows14.map(r => r.sleepDebtMin !== null && r.sleepDebtMin !== undefined ? Math.round(r.sleepDebtMin) : 0);
 
+    const compact = isCompactViewport();
+    const veryNarrow = isVeryNarrowViewport();
     if (sleepDebtChart) sleepDebtChart.destroy();
 
     sleepDebtChart = new Chart(ctx, {
@@ -5797,20 +5909,25 @@ function renderSleepCoachingPanel(res) {
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             plugins: {
-                legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } },
+                legend: { position: "top", labels: { boxWidth: compact ? 10 : 12, font: { size: compact ? 10 : 11 } } },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
+                x: {
+                    grid: { display: false },
+                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                },
                 y: {
                     position: "left",
-                    title: { display: true, text: "Surplus / Defisit (mnt)", color: "#435048" },
+                    title: { display: !veryNarrow, text: "Surplus / Defisit (mnt)", color: "#435048" },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { color: "rgba(25, 33, 28, 0.08)" }
                 },
                 y1: {
                     position: "right",
                     min: 0,
-                    title: { display: true, text: "Sleep Debt (mnt)", color: "#1a5470" },
+                    title: { display: !veryNarrow, text: "Sleep Debt (mnt)", color: "#1a5470" },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { drawOnChartArea: false }
                 }
             }
@@ -6101,6 +6218,8 @@ function renderStrainRecoverySection(res) {
     }
     hideChartOfflineFallback(canvas);
 
+    const compact = isCompactViewport();
+    const veryNarrow = isVeryNarrowViewport();
     const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : canvas;
     if (strainRecoveryChart) strainRecoveryChart.destroy();
 
@@ -6131,7 +6250,7 @@ function renderStrainRecoverySection(res) {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: "top", labels: { boxWidth: 10, font: { size: 11 } } },
+                    legend: { position: "top", labels: { boxWidth: 10, font: { size: compact ? 10 : 11 } } },
                     tooltip: {
                         ...CHART_TOOLTIP_STYLE,
                         callbacks: {
@@ -6146,13 +6265,20 @@ function renderStrainRecoverySection(res) {
                     x: {
                         min: 0,
                         max: 21,
-                        title: { display: true, text: "Day Strain (0–21)", color: "#435048" },
+                        title: {
+                            display: true,
+                            text: veryNarrow ? "Strain (0–21)" : "Day Strain (0–21)",
+                            color: "#435048",
+                            ...(compact ? { font: { size: 10 } } : {})
+                        },
+                        ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } } } : {}),
                         grid: { color: "rgba(25, 33, 28, 0.08)" }
                     },
                     y: {
                         min: 0,
                         max: 100,
-                        title: { display: true, text: "Next-Day Recovery (%)", color: "#435048" },
+                        title: { display: !veryNarrow, text: "Next-Day Recovery (%)", color: "#435048" },
+                        ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                         grid: { color: "rgba(25, 33, 28, 0.08)" }
                     }
                 }
@@ -6226,23 +6352,28 @@ function renderStrainRecoverySection(res) {
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             plugins: {
-                legend: { position: "top", labels: { boxWidth: 11, font: { size: 11 } } },
+                legend: { position: "top", labels: { boxWidth: compact ? 10 : 11, font: { size: compact ? 10 : 11 } } },
                 tooltip: { ...CHART_TOOLTIP_STYLE }
             },
             scales: {
-                x: { grid: { display: false } },
+                x: {
+                    grid: { display: false },
+                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                },
                 y: {
                     min: 0,
                     max: 21,
                     position: "left",
-                    title: { display: true, text: "Day Strain (0–21)", color: "#9e3b18" },
+                    title: { display: !veryNarrow, text: "Day Strain (0–21)", color: "#9e3b18" },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { color: "rgba(25, 33, 28, 0.08)" }
                 },
                 y1: {
                     min: 0,
                     max: 100,
                     position: "right",
-                    title: { display: true, text: "Recovery (%)", color: "#135e42" },
+                    title: { display: !veryNarrow, text: "Recovery (%)", color: "#135e42" },
+                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
                     grid: { drawOnChartArea: false }
                 }
             }
