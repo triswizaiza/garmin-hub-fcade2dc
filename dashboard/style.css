@@ -6269,3 +6269,348 @@ body::after {
 }
 
 
+
+
+/* ==========================================================================
+   WHOOP Edition: Daily Cycle Bar, Strain Coach, Sleep Planner, PA & Dark Mode
+   ========================================================================== */
+html[data-theme="whoop-dark"] {
+    color-scheme: dark;
+    --bg-main: #0f1318;
+    --bg-elevated: #171d24;
+    --bg-card: #1d242d;
+    --bg-card-hover: #242d38;
+    --bg-subtle: #141920;
+    --border-color: rgba(235, 241, 245, 0.12);
+    --border-light: rgba(235, 241, 245, 0.22);
+    --border-specular: rgba(255, 255, 255, 0.08);
+    --text-primary: #f1f5f9;
+    --text-secondary: #b9c4d0;
+    --text-muted: #8b98a6;
+    --accent-pine: #22d37c;
+    --accent-pine-vivid: #16ec06;
+    --accent-pine-bg: rgba(34, 211, 124, 0.14);
+    --accent-terracotta: #f08050;
+    --accent-terracotta-vivid: #ff9466;
+    --accent-terracotta-bg: rgba(240, 128, 80, 0.14);
+    --accent-fjord: #38a9ea;
+    --accent-fjord-vivid: #0093e7;
+    --accent-fjord-bg: rgba(56, 169, 234, 0.14);
+    --accent-ochre: #f2cc26;
+    --accent-ochre-vivid: #ffde00;
+    --accent-ochre-bg: rgba(242, 204, 38, 0.14);
+    --accent-oxblood: #f05265;
+    --accent-oxblood-vivid: #ff3850;
+    --accent-oxblood-bg: rgba(240, 82, 101, 0.15);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.whoop-cycle-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.cycle-nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cycle-step-btn,
+.cycle-today-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.cycle-step-btn:hover:not(:disabled),
+.cycle-today-btn:hover:not(:disabled) {
+    border-color: var(--accent-pine);
+    color: var(--accent-pine);
+}
+
+.cycle-step-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cycle-date-select {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.cmd-strain-coach-hint {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border-left: 3px solid var(--accent-pine);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+.cmd-azm-pills.is-secondary {
+    opacity: 0.82;
+    margin-top: 8px;
+}
+
+.sleep-planner-box {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sleep-planner-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.sleep-planner-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.sleep-planner-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.sleep-planner-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sleep-wake-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.sleep-wake-input {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+}
+
+.sleep-planner-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.sleep-bedtime-readout {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.sleep-bedtime-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.sleep-bedtime-val {
+    font-family: var(--font-mono);
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--accent-pine);
+    font-variant-numeric: tabular-nums;
+}
+
+.sleep-bedtime-meta {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.act-strain-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--accent-fjord-bg);
+    color: var(--accent-fjord);
+    white-space: nowrap;
+}
+.act-strain-badge.tone-pine { background: var(--accent-pine-bg); color: var(--accent-pine); }
+.act-strain-badge.tone-terracotta { background: var(--accent-terracotta-bg); color: var(--accent-terracotta); }
+.act-strain-badge.tone-oxblood { background: var(--accent-oxblood-bg); color: var(--accent-oxblood); }
+
+.pa-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.pa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 14px;
+}
+
+.pa-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.pa-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pa-card-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.pa-card-stat {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.pa-stacked-bar {
+    display: flex;
+    width: 100%;
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--bg-subtle);
+}
+
+.pa-seg { height: 100%; min-width: 0; }
+.pa-seg.pine { background: var(--accent-pine); }
+.pa-seg.ochre { background: var(--accent-ochre); }
+.pa-seg.oxblood { background: var(--accent-oxblood); }
+.pa-seg.fjord { background: var(--accent-fjord); }
+.pa-seg.terracotta { background: var(--accent-terracotta); }
+
+.pa-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+}
+
+.pa-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+}
+
+.pa-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.pa-dot.pine { background: var(--accent-pine); }
+.pa-dot.ochre { background: var(--accent-ochre); }
+.pa-dot.oxblood { background: var(--accent-oxblood); }
+.pa-dot.fjord { background: var(--accent-fjord); }
+.pa-dot.terracotta { background: var(--accent-terracotta); }
+
+.pa-delta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pa-delta-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pa-delta-item span {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.pa-delta-item strong {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+    .sleep-bedtime-readout {
+        align-items: flex-start;
+    }
+    .pa-section {
+        padding: 14px;
+    }
+}

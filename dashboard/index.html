@@ -42,6 +42,13 @@
                     <kbd>/</kbd> Cari <kbd>1-3</kbd> Tab
                 </span>
 
+                <button class="header-action-btn" id="themeToggleBtn" type="button" title="Ganti Tema: Sandstone / WHOOP Dark" aria-pressed="false">
+                    <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                    <span id="themeToggleLabel">WHOOP Dark</span>
+                </button>
+
                 <button class="header-action-btn" id="exportSnapshotBtn" type="button" title="Unduh Ringkasan Telemetri JSON">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -64,15 +71,15 @@
         <nav class="main-tabs" id="mainTabs">
             <button class="tab-btn active" data-tab="tab-overview">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                <span>Metrik & Tren Harian</span>
+                <span>Today &amp; Cycle Overview</span>
             </button>
             <button class="tab-btn" data-tab="tab-insights">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                <span>Analisis & Rekomendasi (AI Coach)</span>
+                <span>Coaching, Strain &amp; Journal</span>
             </button>
             <button class="tab-btn" data-tab="tab-performance">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7.5"/><path d="M14 14.66V17c0 .55.45 1 1 1h1.5"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                <span>Prediksi Lomba, PR & Badges</span>
+                <span>Performance Assessment &amp; Lomba</span>
             </button>
         </nav>
 
@@ -80,6 +87,24 @@
         <!-- TAB 1: OVERVIEW (METRICS & CHARTS) -->
         <!-- =================================================================== -->
         <main class="tab-content active" id="tab-overview">
+            <!-- WHOOP Daily Cycle Navigator & Recovery Model Switch -->
+            <section class="whoop-cycle-bar" id="whoopCycleNavigator" aria-label="Navigasi Siklus Harian WHOOP">
+                <div class="cycle-nav-controls">
+                    <button type="button" class="cycle-step-btn" id="cyclePrevDayBtn" title="Hari Sebelumnya" aria-label="Hari Sebelumnya">
+                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <select id="cycleDateSelect" class="cycle-date-select" aria-label="Pilih Tanggal Siklus Harian"></select>
+                    <button type="button" class="cycle-step-btn" id="cycleNextDayBtn" title="Hari Berikutnya" aria-label="Hari Berikutnya">
+                        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="cycle-today-btn" id="cycleTodayBtn">Hari Ini</button>
+                </div>
+                <div class="toggle-pill-group cycle-model-toggle" id="recoveryModelToggle" role="group" aria-label="Model Perhitungan Recovery">
+                    <button type="button" class="toggle-pill active" data-rec-model="whoop_pure">WHOOP Biometric</button>
+                    <button type="button" class="toggle-pill" data-rec-model="hybrid">Hybrid Garmin</button>
+                </div>
+            </section>
+
             <!-- Physiology Command Deck (5-Pillar Morning Check-in & Day Execution) -->
             <section class="command-deck-section" id="physiologyCommandDeck" aria-label="Ringkasan Fisiologis Harian">
                 <div class="command-deck-grid">
@@ -141,7 +166,8 @@
                                 <span>21</span>
                             </div>
                         </div>
-                        <div class="cmd-azm-pills">
+                        <div class="cmd-strain-coach-hint" id="cmdStrainCoachHint">Menghitung rekomendasi beban latihan optimal...</div>
+                        <div class="cmd-azm-pills is-secondary">
                             <span class="cmd-azm-pill" id="cmdAzmToday">Hari Ini: 0 AZM</span>
                             <span class="cmd-azm-pill is-target" id="cmdAzmWeek">Minggu Ini: 0 / 150 AZM</span>
                             <span class="cmd-azm-pill" id="cmdAzmRolling7">7H Terakhir: 0 AZM</span>
@@ -655,6 +681,31 @@
                     <div class="sleep-debt-chart-wrap">
                         <canvas id="sleepDebtChart"></canvas>
                     </div>
+                    <!-- WHOOP Sleep Planner (Bedtime & Wake Coach) -->
+                    <div class="sleep-planner-box" id="whoopSleepPlanner">
+                        <div class="sleep-planner-top">
+                            <div>
+                                <h4 class="sleep-planner-title">WHOOP Sleep Planner</h4>
+                                <p class="sleep-planner-sub">Rekomendasi jam tidur malam ini berdasarkan target bangun &amp; rata-rata waktu terjaga</p>
+                            </div>
+                            <div class="sleep-planner-controls">
+                                <label class="sleep-wake-label" for="sleepPlannerWakeInput">Bangun:</label>
+                                <input type="time" id="sleepPlannerWakeInput" class="sleep-wake-input" value="06:00" aria-label="Target Jam Bangun">
+                            </div>
+                        </div>
+                        <div class="sleep-planner-body">
+                            <div class="toggle-pill-group" id="sleepPlannerModePills" role="group" aria-label="Mode Sleep Goal">
+                                <button type="button" class="toggle-pill active" data-sleep-mode="peak">Peak (100%)</button>
+                                <button type="button" class="toggle-pill" data-sleep-mode="perform">Perform (85%)</button>
+                                <button type="button" class="toggle-pill" data-sleep-mode="get_by">Get By (70%)</button>
+                            </div>
+                            <div class="sleep-bedtime-readout">
+                                <span class="sleep-bedtime-label">Rekomendasi Tidur Malam Ini</span>
+                                <strong class="sleep-bedtime-val" id="sleepPlannerBedtimeVal">--:--</strong>
+                                <span class="sleep-bedtime-meta" id="sleepPlannerInBedMeta">Total di kasur: --</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -818,6 +869,7 @@
                         <div class="sort-select-wrapper">
                             <select id="activitySortSelect" class="activity-sort-select" aria-label="Urutkan daftar aktivitas">
                                 <option value="newest" selected>Terbaru</option>
+                                <option value="strain">Strain Tertinggi</option>
                                 <option value="distance">Jarak Terjauh</option>
                                 <option value="calories">Kalori Tertinggi</option>
                                 <option value="hr">HR Tertinggi</option>
@@ -1521,6 +1573,45 @@
         <!-- TAB 3: PERFORMANCE, RACE PREDICTIONS, PRS & BADGES -->
         <!-- =================================================================== -->
         <main class="tab-content" id="tab-performance">
+            <!-- WHOOP Weekly / Monthly Performance Assessment -->
+            <section class="pa-section" id="whoopPerformanceAssessment" aria-label="WHOOP Performance Assessment">
+                <div class="section-heading-row">
+                    <div>
+                        <h2 class="section-title">WHOOP Performance Assessment</h2>
+                        <p class="section-subtitle">Distribusi zona Recovery &amp; Day Strain serta delta otonom dibanding baseline 28 hari</p>
+                    </div>
+                    <div class="toggle-pill-group" id="paWindowToggle" role="group" aria-label="Rentang Evaluasi">
+                        <button type="button" class="toggle-pill active" data-pa-window="7">7 Hari (Weekly)</button>
+                        <button type="button" class="toggle-pill" data-pa-window="30">30 Hari (Monthly)</button>
+                    </div>
+                </div>
+                <div class="pa-grid">
+                    <div class="pa-card">
+                        <div class="pa-card-head">
+                            <span class="pa-card-label">Distribusi Zona Recovery</span>
+                            <strong class="pa-card-stat" id="paAvgRecovery">--%</strong>
+                        </div>
+                        <div class="pa-stacked-bar" id="paRecoveryBar"></div>
+                        <div class="pa-legend" id="paRecoveryLegend"></div>
+                    </div>
+                    <div class="pa-card">
+                        <div class="pa-card-head">
+                            <span class="pa-card-label">Distribusi Zona Day Strain</span>
+                            <strong class="pa-card-stat" id="paAvgStrain">--</strong>
+                        </div>
+                        <div class="pa-stacked-bar" id="paStrainBar"></div>
+                        <div class="pa-legend" id="paStrainLegend"></div>
+                    </div>
+                    <div class="pa-card pa-autonomic-card">
+                        <div class="pa-card-head">
+                            <span class="pa-card-label">Status Adaptasi &amp; Delta Otonom</span>
+                            <span class="cmd-status-pill" id="paPaceBadge">Kalibrasi</span>
+                        </div>
+                        <div class="pa-delta-grid" id="paDeltaGrid"></div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Fitness Age & Benchmark Card -->
             <section class="performance-hero-card">
                 <div class="hero-left">
@@ -1826,6 +1917,16 @@
                             <div class="m-metric-content">
                                 <span class="m-metric-lbl" id="modalLblPace">Pace Rata-rata</span>
                                 <strong class="m-metric-val" id="modalValPace">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="m-metric-card">
+                            <div class="m-metric-icon icon-coral">
+                                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                            </div>
+                            <div class="m-metric-content">
+                                <span class="m-metric-lbl">Session Strain</span>
+                                <strong class="m-metric-val" id="modalValStrain">--</strong>
                             </div>
                         </div>
 

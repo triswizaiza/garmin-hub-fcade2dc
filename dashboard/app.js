@@ -486,6 +486,7 @@ function setupEventListeners() {
     setupExportSnapshot();
     setupGlobalKeyboardShortcuts();
     setupFivePillarControls();
+    setupWhoopEditionControls();
 }
 
 async function loadDashboardData(callback, forceRender = false) {
@@ -2063,6 +2064,12 @@ function renderActivities() {
         const safeTypeBadge = escapeHtml(typeBadge);
         const safeTime = escapeHtml(a.start_time_local || a.calendar_date);
         const safeLoc = a.location_name ? `• ${escapeHtml(a.location_name)}` : "";
+        let strainBadgeHtml = "";
+        if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.computeActivityStrainSummary === "function") {
+            const stSum = GarminAnalyticsEngine.computeActivityStrainSummary(a, null, dashboardData ? dashboardData.hr_zones_profile : null);
+            const stTone = toneClassFromToken(stSum.colorToken);
+            strainBadgeHtml = `<span class="act-strain-badge ${stTone}" title="WHOOP Session Strain: ${escapeHtml(stSum.strainLevel)}">${stSum.sessionStrain.toFixed(1)} Strain</span>`;
+        }
 
         return `
         <div class="activity-item${cardSelectedClass}" data-activity-id="${safeId}" tabindex="0" role="button" aria-label="${safeAriaLabel}">
@@ -2070,7 +2077,7 @@ function renderActivities() {
                 <span class="act-name">${safeName}</span>
                 <span class="act-badge">${iconSvg}<span>${safeTypeBadge}</span></span>
             </div>
-            <div class="act-time">${safeTime} ${safeLoc}</div>
+            <div class="act-time">${safeTime} ${safeLoc} ${strainBadgeHtml}</div>
             <div class="act-metrics">
                 <div class="act-met-item">
                     <span class="act-met-val">${distKm}</span>
@@ -2400,6 +2407,16 @@ function populateActivityModalData(a) {
         const paceData = formatPaceOrSpeed(a);
         lblPaceEl.textContent = paceData.label;
         valPaceEl.textContent = paceData.value;
+    }
+
+    const strainEl = document.getElementById("modalValStrain");
+    if (strainEl) {
+        if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.computeActivityStrainSummary === "function") {
+            const stSum = GarminAnalyticsEngine.computeActivityStrainSummary(a, null, dashboardData ? dashboardData.hr_zones_profile : null);
+            strainEl.textContent = `${stSum.sessionStrain.toFixed(1)} (${stSum.strainLevel})`;
+        } else {
+            strainEl.textContent = "--";
+        }
     }
 
     const calEl = document.getElementById("modalValCalories");
@@ -3711,6 +3728,16 @@ function activityMatchesSearch(a, rawQuery) {
 function sortActivities(list, sortKey) {
     const copy = [...list];
     switch (sortKey) {
+        case "strain":
+            return copy.sort((a, b) => {
+                const hz = dashboardData ? dashboardData.hr_zones_profile : null;
+                const sA = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeActivityStrainSummary)
+                    ? GarminAnalyticsEngine.computeActivityStrainSummary(a, null, hz).sessionStrain : 0;
+                const sB = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeActivityStrainSummary)
+                    ? GarminAnalyticsEngine.computeActivityStrainSummary(b, null, hz).sessionStrain : 0;
+                if (sB !== sA) return sB - sA;
+                return (b.start_time_local || b.calendar_date || "").localeCompare(a.start_time_local || a.calendar_date || "");
+            });
         case "distance":
             return copy.sort((a, b) => {
                 const dA = Number(a.distance_m) || 0;
@@ -5590,24 +5617,266 @@ function setPillTone(el, toneClass) {
     if (toneClass) el.classList.add(toneClass);
 }
 
+let selectedCycleDate = null;
+let selectedRecoveryModel = "whoop_pure";
+let selectedSleepPlannerMode = "peak";
+let selectedSleepPlannerWakeTime = "06:00";
+let selectedPaWindow = 7;
+
+function safeLSGet(key, fallback = null) {
+    try {
+        if (typeof localStorage === "undefined") return fallback;
+        const v = localStorage.getItem(key);
+        return v !== null ? v : fallback;
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function safeLSSet(key, value) {
+    try {
+        if (typeof localStorage !== "undefined") localStorage.setItem(key, String(value));
+    } catch (_) {}
+}
+
+function applyWhoopTheme(theme) {
+    const isDark = theme === "whoop-dark";
+    if (typeof document !== "undefined" && document.documentElement) {
+        if (isDark) document.documentElement.setAttribute("data-theme", "whoop-dark");
+        else document.documentElement.removeAttribute("data-theme");
+    }
+    const btn = document.getElementById("themeToggleBtn");
+    const lbl = document.getElementById("themeToggleLabel");
+    if (btn) btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+    if (lbl) lbl.textContent = isDark ? "Sandstone Light" : "WHOOP Dark";
+}
+
+function renderWhoopCycleBar(res) {
+    const sel = document.getElementById("cycleDateSelect");
+    const prevBtn = document.getElementById("cyclePrevDayBtn");
+    const nextBtn = document.getElementById("cycleNextDayBtn");
+    if (!sel || !res || !res.recovery || !Array.isArray(res.recovery.chronological)) return;
+    const dates = res.recovery.chronological.map(r => r.calendar_date).filter(Boolean);
+    if (dates.length === 0) return;
+
+    const activeDate = (selectedCycleDate && dates.includes(selectedCycleDate))
+        ? selectedCycleDate
+        : (res.latestDate && dates.includes(res.latestDate) ? res.latestDate : dates[dates.length - 1]);
+
+    const optionsHtml = [...dates].reverse().map(d =>
+        `<option value="${escapeHtml(d)}"${d === activeDate ? " selected" : ""}>${escapeHtml(d)}</option>`
+    ).join("");
+    if (sel.innerHTML !== optionsHtml) sel.innerHTML = optionsHtml;
+    sel.value = activeDate;
+
+    const idx = dates.indexOf(activeDate);
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (nextBtn) nextBtn.disabled = idx >= dates.length - 1;
+}
+
+function renderWhoopSleepPlanner(res) {
+    if (!res || !res.sleepCoaching || !GarminAnalyticsEngine.computeSleepPlanner) return;
+    const dates = (res.recovery && Array.isArray(res.recovery.chronological))
+        ? res.recovery.chronological.map(r => r.calendar_date).filter(Boolean)
+        : [];
+    const activeDate = (selectedCycleDate && dates.includes(selectedCycleDate)) ? selectedCycleDate : res.latestDate;
+    const sleepRow = (activeDate && res.sleepCoaching.byDate && res.sleepCoaching.byDate[activeDate])
+        ? res.sleepCoaching.byDate[activeDate]
+        : res.sleepCoaching.latest;
+    const plan = GarminAnalyticsEngine.computeSleepPlanner(
+        sleepRow,
+        dashboardData ? dashboardData.daily_history : [],
+        { mode: selectedSleepPlannerMode, wakeTimeStr: selectedSleepPlannerWakeTime }
+    );
+    const btEl = document.getElementById("sleepPlannerBedtimeVal");
+    const metaEl = document.getElementById("sleepPlannerInBedMeta");
+    if (btEl) btEl.textContent = `${plan.recommendedBedtimeFormatted} WIB`;
+    if (metaEl) {
+        metaEl.textContent = `${plan.goalLabel} • Tidur: ${formatMinutesHM(plan.goalSleepMin)} + buffer ${plan.avgAwakeBufferMin}m (total ${formatMinutesHM(plan.totalInBedMin)})`;
+    }
+}
+
+function renderWhoopPerformanceAssessment(res) {
+    if (!res || !GarminAnalyticsEngine.computePerformanceAssessment) return;
+    const pa = GarminAnalyticsEngine.computePerformanceAssessment(
+        res,
+        dashboardData ? dashboardData.daily_history : [],
+        dashboardData ? dashboardData.performance_metrics : null,
+        selectedPaWindow
+    );
+    const avgRecEl = document.getElementById("paAvgRecovery");
+    const avgStrEl = document.getElementById("paAvgStrain");
+    const paceEl = document.getElementById("paPaceBadge");
+    if (avgRecEl) avgRecEl.textContent = pa.avgRecovery !== null ? `${pa.avgRecovery}%` : "--%";
+    if (avgStrEl) avgStrEl.textContent = pa.avgStrain !== null ? `${pa.avgStrain}` : "--";
+    if (paceEl) {
+        paceEl.textContent = pa.paceLabel;
+        setPillTone(paceEl, toneClassFromToken(pa.paceTone));
+    }
+
+    const recBar = document.getElementById("paRecoveryBar");
+    const recLeg = document.getElementById("paRecoveryLegend");
+    if (recBar) {
+        recBar.innerHTML = [
+            `<div class="pa-seg pine" style="width:${pa.recoveryDist.pine.pct}%"></div>`,
+            `<div class="pa-seg ochre" style="width:${pa.recoveryDist.ochre.pct}%"></div>`,
+            `<div class="pa-seg oxblood" style="width:${pa.recoveryDist.oxblood.pct}%"></div>`
+        ].join("");
+    }
+    if (recLeg) {
+        recLeg.innerHTML = [
+            `<span class="pa-legend-item"><i class="pa-dot pine"></i>Prime ${pa.recoveryDist.pine.pct}%</span>`,
+            `<span class="pa-legend-item"><i class="pa-dot ochre"></i>Mod ${pa.recoveryDist.ochre.pct}%</span>`,
+            `<span class="pa-legend-item"><i class="pa-dot oxblood"></i>Low ${pa.recoveryDist.oxblood.pct}%</span>`
+        ].join("");
+    }
+
+    const strBar = document.getElementById("paStrainBar");
+    const strLeg = document.getElementById("paStrainLegend");
+    if (strBar) {
+        strBar.innerHTML = [
+            `<div class="pa-seg fjord" style="width:${pa.strainDist.restorative.pct}%"></div>`,
+            `<div class="pa-seg pine" style="width:${pa.strainDist.moderate.pct}%"></div>`,
+            `<div class="pa-seg terracotta" style="width:${pa.strainDist.high.pct}%"></div>`,
+            `<div class="pa-seg oxblood" style="width:${pa.strainDist.all_out.pct}%"></div>`
+        ].join("");
+    }
+    if (strLeg) {
+        strLeg.innerHTML = [
+            `<span class="pa-legend-item"><i class="pa-dot fjord"></i>Light ${pa.strainDist.restorative.pct}%</span>`,
+            `<span class="pa-legend-item"><i class="pa-dot pine"></i>Mod ${pa.strainDist.moderate.pct}%</span>`,
+            `<span class="pa-legend-item"><i class="pa-dot terracotta"></i>High ${pa.strainDist.high.pct}%</span>`,
+            `<span class="pa-legend-item"><i class="pa-dot oxblood"></i>AllOut ${pa.strainDist.all_out.pct}%</span>`
+        ].join("");
+    }
+
+    const deltaGrid = document.getElementById("paDeltaGrid");
+    if (deltaGrid) {
+        const fmtD = (v, unit) => v === null ? "--" : `${v > 0 ? "+" : ""}${v} ${unit}`;
+        deltaGrid.innerHTML = [
+            `<div class="pa-delta-item"><span>HRV Delta</span><strong>${fmtD(pa.hrvDelta, "ms")}</strong></div>`,
+            `<div class="pa-delta-item"><span>RHR Delta</span><strong>${fmtD(pa.rhrDelta, "bpm")}</strong></div>`,
+            `<div class="pa-delta-item"><span>Sleep Perf</span><strong>${pa.avgSleepPerf !== null ? pa.avgSleepPerf + "%" : "--"}</strong></div>`,
+            `<div class="pa-delta-item"><span>Restorative</span><strong>${pa.avgRestorative !== null ? pa.avgRestorative + "%" : "--"}</strong></div>`
+        ].join("");
+    }
+}
+
+function setupWhoopEditionControls() {
+    selectedRecoveryModel = safeLSGet("whoop_recovery_model", "whoop_pure") === "hybrid" ? "hybrid" : "whoop_pure";
+    selectedSleepPlannerMode = safeLSGet("whoop_sleep_mode", "peak");
+    selectedSleepPlannerWakeTime = safeLSGet("whoop_sleep_wake", "06:00");
+    applyWhoopTheme(safeLSGet("whoop_theme", "sandstone"));
+
+    const themeBtn = document.getElementById("themeToggleBtn");
+    if (themeBtn) {
+        themeBtn.addEventListener("click", () => {
+            const cur = safeLSGet("whoop_theme", "sandstone");
+            const next = cur === "whoop-dark" ? "sandstone" : "whoop-dark";
+            safeLSSet("whoop_theme", next);
+            applyWhoopTheme(next);
+        });
+    }
+
+    const cycleSel = document.getElementById("cycleDateSelect");
+    const prevBtn = document.getElementById("cyclePrevDayBtn");
+    const nextBtn = document.getElementById("cycleNextDayBtn");
+    const todayBtn = document.getElementById("cycleTodayBtn");
+
+    const stepDate = (delta) => {
+        if (!latestAnalyticsResult || !latestAnalyticsResult.recovery) return;
+        const dates = latestAnalyticsResult.recovery.chronological.map(r => r.calendar_date).filter(Boolean);
+        if (!dates.length) return;
+        const cur = (selectedCycleDate && dates.includes(selectedCycleDate)) ? selectedCycleDate : dates[dates.length - 1];
+        const nextIdx = Math.max(0, Math.min(dates.length - 1, dates.indexOf(cur) + delta));
+        selectedCycleDate = dates[nextIdx];
+        renderFivePillarsUI();
+    };
+    if (cycleSel) cycleSel.addEventListener("change", (e) => { selectedCycleDate = e.target.value; renderFivePillarsUI(); });
+    if (prevBtn) prevBtn.addEventListener("click", () => stepDate(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => stepDate(1));
+    if (todayBtn) todayBtn.addEventListener("click", () => { selectedCycleDate = null; renderFivePillarsUI(); });
+
+    const modelWrap = document.getElementById("recoveryModelToggle");
+    if (modelWrap) {
+        const btns = modelWrap.querySelectorAll("[data-rec-model]");
+        btns.forEach(b => {
+            b.classList.toggle("active", b.getAttribute("data-rec-model") === selectedRecoveryModel);
+            b.addEventListener("click", () => {
+                selectedRecoveryModel = b.getAttribute("data-rec-model") === "hybrid" ? "hybrid" : "whoop_pure";
+                safeLSSet("whoop_recovery_model", selectedRecoveryModel);
+                btns.forEach(x => x.classList.toggle("active", x === b));
+                latestAnalyticsResult = null;
+                renderFivePillarsUI();
+            });
+        });
+    }
+
+    const sleepWrap = document.getElementById("sleepPlannerModePills");
+    if (sleepWrap) {
+        const btns = sleepWrap.querySelectorAll("[data-sleep-mode]");
+        btns.forEach(b => {
+            b.classList.toggle("active", b.getAttribute("data-sleep-mode") === selectedSleepPlannerMode);
+            b.addEventListener("click", () => {
+                selectedSleepPlannerMode = b.getAttribute("data-sleep-mode") || "peak";
+                safeLSSet("whoop_sleep_mode", selectedSleepPlannerMode);
+                btns.forEach(x => x.classList.toggle("active", x === b));
+                if (latestAnalyticsResult) renderWhoopSleepPlanner(latestAnalyticsResult);
+            });
+        });
+    }
+    const wakeInput = document.getElementById("sleepPlannerWakeInput");
+    if (wakeInput) {
+        wakeInput.value = selectedSleepPlannerWakeTime;
+        wakeInput.addEventListener("change", (e) => {
+            if (e.target.value) {
+                selectedSleepPlannerWakeTime = e.target.value;
+                safeLSSet("whoop_sleep_wake", selectedSleepPlannerWakeTime);
+                if (latestAnalyticsResult) renderWhoopSleepPlanner(latestAnalyticsResult);
+            }
+        });
+    }
+
+    const paWrap = document.getElementById("paWindowToggle");
+    if (paWrap) {
+        const btns = paWrap.querySelectorAll("[data-pa-window]");
+        btns.forEach(b => {
+            b.addEventListener("click", () => {
+                selectedPaWindow = parseInt(b.getAttribute("data-pa-window"), 10) === 30 ? 30 : 7;
+                btns.forEach(x => x.classList.toggle("active", x === b));
+                if (latestAnalyticsResult) renderWhoopPerformanceAssessment(latestAnalyticsResult);
+            });
+        });
+    }
+}
+
 function renderFivePillarsUI() {
     if (!dashboardData || typeof GarminAnalyticsEngine === "undefined") return;
-    const res = latestAnalyticsResult || GarminAnalyticsEngine.analyzeAll(dashboardData, null, { rangeDays: currentRange });
+    const res = latestAnalyticsResult || GarminAnalyticsEngine.analyzeAll(dashboardData, null, {
+        rangeDays: currentRange,
+        recoveryMode: selectedRecoveryModel
+    });
     latestAnalyticsResult = res;
 
+    renderWhoopCycleBar(res);
     renderPhysiologyCommandDeck(res);
     renderSleepCoachingPanel(res);
+    renderWhoopSleepPlanner(res);
     renderHealthMonitorSection(res);
     renderStrainRecoverySection(res);
     renderDailyJournalSection(res);
     renderPerformanceAzmPill(res);
+    renderWhoopPerformanceAssessment(res);
 }
 
 function renderPhysiologyCommandDeck(res) {
     if (!res) return;
 
-    // 1. Recovery Score Ring
-    const rec = res.recovery && res.recovery.latest ? res.recovery.latest : null;
+    // 1. Recovery Score Ring (follows selectedCycleDate if set)
+    const activeCycleRec = (selectedCycleDate && res.recovery && res.recovery.byDate && res.recovery.byDate[selectedCycleDate])
+        ? res.recovery.byDate[selectedCycleDate]
+        : null;
+    const rec = activeCycleRec || (res.recovery && res.recovery.latest ? res.recovery.latest : null);
     const scoreVal = rec && rec.score !== null && rec.score !== undefined ? Math.round(Number(rec.score)) : null;
     const scoreEl = document.getElementById("cmdRecoveryScore");
     const arcEl = document.getElementById("cmdRecoveryRingArc");
@@ -5669,8 +5938,11 @@ function renderPhysiologyCommandDeck(res) {
             : "BB: --";
     }
 
-    // 2. Day Strain & Optimal Target Band + AZM
-    const strainLatest = res.strainAzm && res.strainAzm.latest ? res.strainAzm.latest : null;
+    // 2. Day Strain & Optimal Target Band + AZM (follows selectedCycleDate if set)
+    const activeCycleStrain = (selectedCycleDate && res.strainAzm && res.strainAzm.byDate && res.strainAzm.byDate[selectedCycleDate])
+        ? res.strainAzm.byDate[selectedCycleDate]
+        : null;
+    const strainLatest = activeCycleStrain || (res.strainAzm && res.strainAzm.latest ? res.strainAzm.latest : null);
     const dayStrain = strainLatest && strainLatest.dayStrain !== null && strainLatest.dayStrain !== undefined
         ? Number(strainLatest.dayStrain)
         : 0;
@@ -5705,6 +5977,12 @@ function renderPhysiologyCommandDeck(res) {
     if (fillEl && fillEl.style) fillEl.style.width = `${strainPct.toFixed(1)}%`;
     if (markerEl && markerEl.style) markerEl.style.left = `${strainPct.toFixed(1)}%`;
 
+    const coachHintEl = document.getElementById("cmdStrainCoachHint");
+    if (coachHintEl && GarminAnalyticsEngine.computeStrainWorkoutCoach) {
+        const coach = GarminAnalyticsEngine.computeStrainWorkoutCoach(dayStrain, optRange, strainLatest ? strainLatest.rawLoad : null);
+        coachHintEl.textContent = `${coach.headline} — ${coach.guidance}`;
+    }
+
     const azmTodayEl = document.getElementById("cmdAzmToday");
     const azmWeekEl = document.getElementById("cmdAzmWeek");
     const azmRollEl = document.getElementById("cmdAzmRolling7");
@@ -5714,8 +5992,11 @@ function renderPhysiologyCommandDeck(res) {
     if (azmWeekEl) azmWeekEl.textContent = weeklyAzm ? `Minggu Ini: ${weeklyAzm.currentWeekAzm} / 150 AZM` : "Minggu Ini: 0 / 150 AZM";
     if (azmRollEl) azmRollEl.textContent = weeklyAzm ? `7H Terakhir: ${weeklyAzm.rolling7Azm} AZM` : "7H Terakhir: 0 AZM";
 
-    // 3. Sleep Coaching Summary
-    const sleepLatest = res.sleepCoaching && res.sleepCoaching.latest ? res.sleepCoaching.latest : null;
+    // 3. Sleep Coaching Summary (follows selectedCycleDate if set)
+    const activeCycleSleep = (selectedCycleDate && res.sleepCoaching && res.sleepCoaching.byDate && res.sleepCoaching.byDate[selectedCycleDate])
+        ? res.sleepCoaching.byDate[selectedCycleDate]
+        : null;
+    const sleepLatest = activeCycleSleep || (res.sleepCoaching && res.sleepCoaching.latest ? res.sleepCoaching.latest : null);
     const sleepPerfEl = document.getElementById("cmdSleepPerfVal");
     const sleepBadgeEl = document.getElementById("cmdSleepPerfBadge");
     const tonightEl = document.getElementById("cmdSleepNeededTonight");
@@ -7153,6 +7434,13 @@ const GarminAnalyticsEngine = (() => {
         const priorDays = Array.isArray(context.priorDays) ? context.priorDays : [];
         const sleepPerfByDate = context.sleepPerfByDate || {};
 
+        const isWhoopPure = context.recoveryMode === "whoop_pure";
+        const wHrv = isWhoopPure ? 0.45 : 0.30;
+        const wRhr = isWhoopPure ? 0.30 : 0.25;
+        const wSleep = isWhoopPure ? 0.20 : 0.25;
+        const wBb = isWhoopPure ? 0.0 : 0.15;
+        const wStress = 0.05;
+
         let weightedSum = 0;
         let availWeightSum = 0;
 
@@ -7197,8 +7485,8 @@ const GarminAnalyticsEngine = (() => {
                 calibrating,
                 label: compLabel
             };
-            weightedSum += 0.30 * sHrv;
-            availWeightSum += 0.30;
+            weightedSum += wHrv * sHrv;
+            availWeightSum += wHrv;
         }
 
         // 2. S_rhr (weight 0.25)
@@ -7229,8 +7517,8 @@ const GarminAnalyticsEngine = (() => {
                 baselineCount: nRhr,
                 label: `${Math.round(rhrVal)} bpm`
             };
-            weightedSum += 0.25 * sRhr;
-            availWeightSum += 0.25;
+            weightedSum += wRhr * sRhr;
+            availWeightSum += wRhr;
         }
 
         // 3. S_sleep (weight 0.25) - preserve explicit 0, distinguish live pending sleep vs historical null
@@ -7289,8 +7577,8 @@ const GarminAnalyticsEngine = (() => {
                 sourceDate: sleepSourceDate,
                 label: sleepPendingSync ? "Menunggu Sinkron Tidur" : `Skor ${Math.round(sleepScoreRef)}`
             };
-            weightedSum += 0.25 * sSleep;
-            availWeightSum += 0.25;
+            weightedSum += wSleep * sSleep;
+            availWeightSum += wSleep;
         }
 
         // 4. S_bb (weight 0.15)
@@ -7305,8 +7593,10 @@ const GarminAnalyticsEngine = (() => {
                 rawScore: sBb,
                 label: `BB ${Math.round(bbMorning)}`
             };
-            weightedSum += 0.15 * sBb;
-            availWeightSum += 0.15;
+            if (wBb > 0) {
+                weightedSum += wBb * sBb;
+                availWeightSum += wBb;
+            }
         }
 
         // 5. S_stress (weight 0.05)
@@ -7321,17 +7611,39 @@ const GarminAnalyticsEngine = (() => {
                 rawScore: sStress,
                 label: `Stres ${Math.round(stressRef)}`
             };
-            weightedSum += 0.05 * sStress;
-            availWeightSum += 0.05;
+            weightedSum += wStress * sStress;
+            availWeightSum += wStress;
         }
 
-        const score = availWeightSum > 0
-            ? Math.round(clamp(weightedSum / availWeightSum, 0, 100))
+        // Optional WHOOP-Pure respiratory rate spike penalty (|zResp| > 1.8)
+        let respPenalty = 0;
+        let respZ = null;
+        if (isWhoopPure) {
+            const respVal = firstFinite(day.sleep_respiration, day.avg_respiration);
+            const respHist = Array.isArray(context.respHistory) ? context.respHistory : [];
+            if (respVal !== null && respVal > 0 && respHist.length >= 5) {
+                const muResp = mean(respHist);
+                const sigResp = safeStd(respHist, 0.5);
+                respZ = round2((respVal - muResp) / sigResp);
+                if (Math.abs(respZ) > 1.8) {
+                    respPenalty = Math.min(6, Math.round((Math.abs(respZ) - 1.8) * 5 + 2));
+                }
+            }
+        }
+
+        const rawFinalScore = availWeightSum > 0
+            ? (weightedSum / availWeightSum) - respPenalty
+            : null;
+        const score = rawFinalScore !== null
+            ? Math.round(clamp(rawFinalScore, 0, 100))
             : null;
 
         return {
             calendar_date: day.calendar_date || null,
             score,
+            recoveryMode: isWhoopPure ? "whoop_pure" : "hybrid",
+            respPenalty,
+            respZ,
             sleepPendingSync,
             zone: getRecoveryZone(score),
             components: {
@@ -7363,10 +7675,16 @@ const GarminAnalyticsEngine = (() => {
                 const v = firstFinite(d.resting_hr);
                 return v !== null && v > 0 ? v : null;
             }, 28);
+            const respHistory = getRollingWindowValues(chronological, i, d => {
+                const v = firstFinite(d.sleep_respiration, d.avg_respiration);
+                return v !== null && v > 0 ? v : null;
+            }, 28);
 
             const rec = computeRecoveryForDay(day, {
                 hrvHistory,
                 rhrHistory,
+                respHistory,
+                recoveryMode: options.recoveryMode === "whoop_pure" ? "whoop_pure" : "hybrid",
                 isEffectiveLatest: i === effectiveLatestIdx,
                 priorDays: chronological.slice(Math.max(0, i - 2), i),
                 sleepPerfByDate
@@ -7437,6 +7755,200 @@ const GarminAnalyticsEngine = (() => {
         }
 
         return durationMin * 0.5;
+    }
+
+    function scaleLoadToStrain(rawLoad) {
+        const safe = Math.max(0, firstFinite(rawLoad, 0));
+        return round1(clamp(21.0 * (1 - Math.exp(-0.036 * Math.pow(safe, 0.72))), 0.0, 21.0));
+    }
+
+    function computeActivityStrainSummary(act, rhrDay, hrZonesProfile = null) {
+        const hrZones = resolveHrZonesProfile(hrZonesProfile);
+        const rawLoad = computeActivitySessionStrain(act, rhrDay, hrZones);
+        const sessionStrain = scaleLoadToStrain(rawLoad);
+        let strainLevel = "Restorative";
+        let colorToken = "--accent-fjord";
+        if (sessionStrain >= 18) { strainLevel = "All Out"; colorToken = "--accent-oxblood"; }
+        else if (sessionStrain >= 14) { strainLevel = "High"; colorToken = "--accent-terracotta"; }
+        else if (sessionStrain >= 10) { strainLevel = "Moderate"; colorToken = "--accent-pine"; }
+        return {
+            activity_id: act ? act.activity_id : null,
+            rawLoad: round2(rawLoad),
+            sessionStrain,
+            strainLevel,
+            colorToken
+        };
+    }
+
+    function computeStrainWorkoutCoach(dayStrain, optimalRange, rawLoad = null) {
+        const s = firstFinite(dayStrain, 0);
+        const opt = optimalRange || computeOptimalStrainRange(50, s);
+        if (s > opt.max) {
+            return {
+                mode: "overreaching",
+                deltaStrain: round1(s - opt.max),
+                headline: "Overreaching — Prioritaskan Pemulihan",
+                guidance: "Beban melebihi zona optimal. Alihkan sisa hari ke pemulihan aktif & targetkan Peak Sleep malam ini."
+            };
+        }
+        if (s >= opt.min) {
+            return {
+                mode: "optimal",
+                deltaStrain: 0,
+                headline: "Target Strain Optimal Tercapai",
+                guidance: `Beban berada di pita optimal (${opt.min.toFixed(1)}–${opt.max.toFixed(1)}). Pertahankan hidrasi & tidur berkualitas.`
+            };
+        }
+        // Estimate remaining raw load needed to reach optimal min
+        const invertStrain = (st) => {
+            const c = clamp(st, 0, 20.9) / 21.0;
+            const x = -Math.log(Math.max(1e-6, 1 - c)) / 0.036;
+            return Math.pow(x, 1 / 0.72);
+        };
+        const curLoad = rawLoad !== null && Number.isFinite(Number(rawLoad)) ? Math.max(0, Number(rawLoad)) : invertStrain(s);
+        const minLoad = invertStrain(opt.min);
+        const deltaLoad = Math.max(0, minLoad - curLoad);
+        const z2Min = Math.max(10, Math.round(deltaLoad / 1.2));
+        const z4Min = Math.max(5, Math.round(deltaLoad / 3.3));
+        return {
+            mode: "below_target",
+            deltaStrain: round1(opt.min - s),
+            headline: `Butuh +${(opt.min - s).toFixed(1)} Strain ke Zona Optimal`,
+            guidance: `Estimasi: ~${z2Min} mnt Lari/Sepeda Zona 2 atau ~${z4Min} mnt Tempo/Interval Zona 3–4.`
+        };
+    }
+
+    function computeSleepPlanner(sleepRow, dailyHistory = [], options = {}) {
+        const baseNeed = clamp(firstFinite(sleepRow && sleepRow.sleepNeededTonightMin, 450), 420, 630);
+        const mode = options.mode === "perform" || options.mode === "get_by" ? options.mode : "peak";
+        const factor = mode === "perform" ? 0.85 : (mode === "get_by" ? 0.70 : 1.00);
+        const goalSleepMin = Math.round(baseNeed * factor);
+
+        const chrono = sortChronological(dailyHistory).slice(-14);
+        const awakeMins = chrono
+            .map(d => firstFinite(d && d.awake_sec))
+            .filter(v => v !== null && v > 0)
+            .map(v => v / 60);
+        const avgAwakeBufferMin = awakeMins.length >= 2 ? Math.round(clamp(mean(awakeMins), 5, 45)) : 18;
+
+        let targetWakeMin = 360; // default 06:00
+        if (typeof options.wakeTimeStr === "string" && /^\d{2}:\d{2}$/.test(options.wakeTimeStr)) {
+            const parts = options.wakeTimeStr.split(":");
+            targetWakeMin = clamp(parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10), 0, 1439);
+        } else {
+            const wakeMins = chrono
+                .map(d => getCircularMinutes(d && d.sleep_end_local_ms, d && d.sleep_end_gmt_ms))
+                .filter(v => v !== null);
+            if (wakeMins.length >= 2) {
+                targetWakeMin = Math.round(circularMeanMin(wakeMins)) % 1440;
+            }
+        }
+
+        const totalInBedMin = goalSleepMin + avgAwakeBufferMin;
+        const bedtimeMin = ((targetWakeMin - totalInBedMin) % 1440 + 1440) % 1440;
+        const fmtTime = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+
+        return {
+            mode,
+            goalLabel: mode === "peak" ? "Peak (100%)" : (mode === "perform" ? "Perform (85%)" : "Get By (70%)"),
+            baseNeedMin: Math.round(baseNeed),
+            goalSleepMin,
+            avgAwakeBufferMin,
+            totalInBedMin,
+            targetWakeMin,
+            targetWakeFormatted: fmtTime(targetWakeMin),
+            recommendedBedtimeMin: bedtimeMin,
+            recommendedBedtimeFormatted: fmtTime(bedtimeMin)
+        };
+    }
+
+    function computePerformanceAssessment(analysisResult, dailyHistory = [], perfMetrics = null, windowDays = 7) {
+        const win = windowDays === 30 ? 30 : 7;
+        const recChrono = (analysisResult && analysisResult.recovery && Array.isArray(analysisResult.recovery.chronological))
+            ? analysisResult.recovery.chronological : [];
+        const strainChrono = (analysisResult && analysisResult.strainAzm && Array.isArray(analysisResult.strainAzm.chronological))
+            ? analysisResult.strainAzm.chronological : [];
+        const sleepChrono = (analysisResult && analysisResult.sleepCoaching && Array.isArray(analysisResult.sleepCoaching.chronological))
+            ? analysisResult.sleepCoaching.chronological : [];
+        const dailyChrono = sortChronological(dailyHistory);
+
+        const recWin = recChrono.slice(-win).filter(r => r && r.score !== null);
+        const strainWin = strainChrono.slice(-win).filter(r => r && firstFinite(r.dayStrain) !== null);
+        const sleepWin = sleepChrono.slice(-win).filter(r => r && r.sleepPerfPct !== null);
+
+        const recCounts = { pine: 0, ochre: 0, oxblood: 0 };
+        recWin.forEach(r => {
+            if (r.score >= 67) recCounts.pine++;
+            else if (r.score >= 34) recCounts.ochre++;
+            else recCounts.oxblood++;
+        });
+        const recTotal = Math.max(1, recWin.length);
+
+        const strainCounts = { restorative: 0, moderate: 0, high: 0, all_out: 0 };
+        strainWin.forEach(r => {
+            const s = Number(r.dayStrain);
+            if (s >= 18) strainCounts.all_out++;
+            else if (s >= 14) strainCounts.high++;
+            else if (s >= 10) strainCounts.moderate++;
+            else strainCounts.restorative++;
+        });
+        const strainTotal = Math.max(1, strainWin.length);
+
+        const avgRec = recWin.length ? round1(mean(recWin.map(r => r.score))) : null;
+        const avgStrain = strainWin.length ? round1(mean(strainWin.map(r => r.dayStrain))) : null;
+        const avgSleepPerf = sleepWin.length ? round1(mean(sleepWin.map(r => r.sleepPerfPct))) : null;
+        const restVals = sleepWin.map(r => firstFinite(r.restorativePct)).filter(v => v !== null);
+        const avgRestorative = restVals.length ? round1(mean(restVals)) : null;
+        const consVals = sleepWin.map(r => firstFinite(r.sleepConsistencyPct)).filter(v => v !== null);
+        const avgConsistency = consVals.length ? round1(mean(consVals)) : null;
+
+        // 7d vs 28d autonomic deltas
+        const rhrW = dailyChrono.slice(-win).map(d => firstFinite(d.resting_hr)).filter(v => v !== null && v > 0);
+        const rhr28 = dailyChrono.slice(-28).map(d => firstFinite(d.resting_hr)).filter(v => v !== null && v > 0);
+        const hrvW = dailyChrono.slice(-win).map(d => firstFinite(d.hrv_overnight)).filter(v => v !== null && v > 0);
+        const hrv28 = dailyChrono.slice(-28).map(d => firstFinite(d.hrv_overnight)).filter(v => v !== null && v > 0);
+
+        const rhrDelta = (rhrW.length && rhr28.length) ? round1(mean(rhrW) - mean(rhr28)) : null;
+        const hrvDelta = (hrvW.length && hrv28.length) ? round1(mean(hrvW) - mean(hrv28)) : null;
+
+        const chronAge = firstFinite(perfMetrics && perfMetrics.chronological_age);
+        const fitAge = firstFinite(perfMetrics && perfMetrics.fitness_age);
+        const ageDiff = (chronAge !== null && fitAge !== null) ? round1(fitAge - chronAge) : null;
+
+        let paceLabel = "Stabil • Kalibrasi Data";
+        let paceTone = "--accent-fjord";
+        if (avgRec !== null && avgStrain !== null) {
+            if (avgRec >= 67 && avgStrain >= 12) { paceLabel = "Peaking • Adaptasi Prima"; paceTone = "--accent-pine"; }
+            else if (avgRec < 45 && avgStrain >= 13) { paceLabel = "Overreaching • Butuh Deload"; paceTone = "--accent-oxblood"; }
+            else if (avgRec >= 60 && avgStrain < 10) { paceLabel = "Recovering • Siap Tingkatkan Beban"; paceTone = "--accent-fjord"; }
+            else { paceLabel = "Adapting • Progres Konsisten"; paceTone = "--accent-ochre"; }
+        }
+
+        return {
+            windowDays: win,
+            sampleDays: recWin.length,
+            avgRecovery: avgRec,
+            avgStrain,
+            avgSleepPerf,
+            avgRestorative,
+            avgConsistency,
+            recoveryDist: {
+                pine: { count: recCounts.pine, pct: Math.round((recCounts.pine / recTotal) * 100) },
+                ochre: { count: recCounts.ochre, pct: Math.round((recCounts.ochre / recTotal) * 100) },
+                oxblood: { count: recCounts.oxblood, pct: Math.round((recCounts.oxblood / recTotal) * 100) }
+            },
+            strainDist: {
+                restorative: { count: strainCounts.restorative, pct: Math.round((strainCounts.restorative / strainTotal) * 100) },
+                moderate: { count: strainCounts.moderate, pct: Math.round((strainCounts.moderate / strainTotal) * 100) },
+                high: { count: strainCounts.high, pct: Math.round((strainCounts.high / strainTotal) * 100) },
+                all_out: { count: strainCounts.all_out, pct: Math.round((strainCounts.all_out / strainTotal) * 100) }
+            },
+            rhrDelta,
+            hrvDelta,
+            ageDiff,
+            paceLabel,
+            paceTone
+        };
     }
 
     function computeDayStrain(day, dayActivities = [], hrZonesProfile = null) {
@@ -8617,7 +9129,8 @@ const GarminAnalyticsEngine = (() => {
 
         // 3. Pilar 1 (Recovery — uses Sleep_Perf_Pct_t from Pilar 3)
         const recovery = computeRecoveryHistory(dailyHistory, {
-            sleepCoachingByDate: sleepCoaching.byDate
+            sleepCoachingByDate: sleepCoaching.byDate,
+            recoveryMode: options.recoveryMode === "whoop_pure" ? "whoop_pure" : "hybrid"
         });
 
         // Attach Optimal Strain Target Range to each Strain row using Recovery_t
@@ -8685,6 +9198,11 @@ const GarminAnalyticsEngine = (() => {
         computeRecoveryHistory,
         resolveHrZonesProfile,
         computeActivitySessionStrain,
+        scaleLoadToStrain,
+        computeActivityStrainSummary,
+        computeStrainWorkoutCoach,
+        computeSleepPlanner,
+        computePerformanceAssessment,
         computeDayStrain,
         computeOptimalStrainRange,
         computeActiveZoneMinutes,
