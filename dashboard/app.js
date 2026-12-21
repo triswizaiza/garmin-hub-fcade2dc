@@ -43,6 +43,11 @@ let toastTimer = null;
 let hasAnimatedInitialMetrics = false;
 let activitiesDisplayLimit = 30;
 let userCustomizedRacePace = false;
+let selectedCycleDate = null;
+let selectedRecoveryModel = "whoop_pure";
+let selectedSleepPlannerMode = "peak";
+let selectedSleepPlannerWakeTime = "06:00";
+let selectedPaWindow = 7;
 
 function firstFiniteNumber(...candidates) {
     for (const val of candidates) {
@@ -619,8 +624,11 @@ function renderAllDashboardSections() {
     }
 
     // 2. Compute 5-Pillar Analytics & Render Overview (KPIs, Charts, Heatmap, Activities)
+    const activeRecoveryModel = (typeof selectedRecoveryModel !== "undefined" && selectedRecoveryModel === "hybrid")
+        ? "hybrid"
+        : "whoop_pure";
     latestAnalyticsResult = (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.analyzeAll === "function")
-        ? GarminAnalyticsEngine.analyzeAll(dashboardData, null, { rangeDays: currentRange })
+        ? GarminAnalyticsEngine.analyzeAll(dashboardData, null, { rangeDays: currentRange, recoveryMode: activeRecoveryModel })
         : null;
 
     const latestDay = (dashboardData.daily_history && dashboardData.daily_history.find(d => d.total_steps !== null || d.resting_hr !== null))
@@ -751,7 +759,13 @@ function renderChartsOverview() {
     renderSleepArchitectureChart(history);
 
     if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.analyzeAll === "function") {
-        latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, null, { rangeDays: currentRange });
+        const activeRecoveryModel = (typeof selectedRecoveryModel !== "undefined" && selectedRecoveryModel === "hybrid")
+            ? "hybrid"
+            : "whoop_pure";
+        latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, null, {
+            rangeDays: currentRange,
+            recoveryMode: activeRecoveryModel
+        });
         renderSleepCoachingPanel(latestAnalyticsResult);
         renderStrainRecoverySection(latestAnalyticsResult);
     }
@@ -790,6 +804,167 @@ const CHART_TOOLTIP_STYLE = {
     cornerRadius: 8
 };
 
+function isWhoopDarkTheme() {
+    return (
+        typeof document !== "undefined" &&
+        Boolean(document.documentElement) &&
+        typeof document.documentElement.getAttribute === "function" &&
+        document.documentElement.getAttribute("data-theme") === "whoop-dark"
+    );
+}
+
+function getThemePalette() {
+    const isDark = isWhoopDarkTheme();
+    let cs = null;
+    if (
+        typeof getComputedStyle === "function" &&
+        typeof document !== "undefined" &&
+        document.documentElement
+    ) {
+        try {
+            cs = getComputedStyle(document.documentElement);
+        } catch (_) {
+            cs = null;
+        }
+    }
+    const readVar = (name, fallback) => {
+        if (!cs || typeof cs.getPropertyValue !== "function") return fallback;
+        const val = cs.getPropertyValue(name);
+        return (typeof val === "string" && val.trim()) ? val.trim() : fallback;
+    };
+
+    if (isDark) {
+        const pine = readVar("--accent-pine", "#22d37c");
+        const terracotta = readVar("--accent-terracotta", "#f08050");
+        const fjord = readVar("--accent-fjord", "#38a9ea");
+        const ochre = readVar("--accent-ochre", "#f2cc26");
+        const oxblood = readVar("--accent-oxblood", "#ff6b7c");
+        const bronze = readVar("--accent-bronze", "#c4b8a6");
+        const textPrimary = readVar("--text-primary", "#f2f6fa");
+        const textSecondary = readVar("--text-secondary", "#b9c4d0");
+        const textMuted = readVar("--text-muted", "#8b98a6");
+
+        return {
+            isDark: true,
+            bgCard: readVar("--bg-card", "#1d242d"),
+            bgElevated: readVar("--bg-elevated", "#171d24"),
+            bgSubtle: readVar("--bg-subtle", "#141920"),
+            border: readVar("--border-color", "rgba(235, 241, 245, 0.14)"),
+            textPrimary,
+            textSecondary,
+            textMuted,
+            gridColor: "rgba(235, 241, 245, 0.10)",
+            zeroLineColor: "rgba(235, 241, 245, 0.28)",
+            pointBorderColor: "#0f1318",
+            pine,
+            pineSoft: "rgba(34, 211, 124, 0.34)",
+            pineMid: "rgba(34, 211, 124, 0.60)",
+            pineHover: readVar("--btn-pine-hover", "#3ee091"),
+            pineFill: "rgba(34, 211, 124, 0.16)",
+            terracotta,
+            terracottaSoft: "rgba(240, 128, 80, 0.72)",
+            terracottaFill: "rgba(240, 128, 80, 0.18)",
+            terracottaGradTop: "rgba(240, 128, 80, 0.30)",
+            terracottaGradBottom: "rgba(240, 128, 80, 0.02)",
+            fjord,
+            fjordSoft: "rgba(56, 169, 234, 0.74)",
+            fjordFill: "rgba(56, 169, 234, 0.16)",
+            ochre,
+            oxblood,
+            oxbloodSoft: "rgba(255, 107, 124, 0.76)",
+            oxbloodGradTop: "rgba(255, 107, 124, 0.28)",
+            oxbloodGradBottom: "rgba(255, 107, 124, 0.02)",
+            bronze,
+            lightSleep: textMuted,
+            sleepDeep: readVar("--sleep-deep", fjord),
+            sleepRem: readVar("--sleep-rem", pine),
+            sleepAwake: readVar("--sleep-awake", oxblood),
+            tooltip: {
+                backgroundColor: "#12171d",
+                borderColor: "rgba(235, 241, 245, 0.22)",
+                borderWidth: 1,
+                titleColor: "#f2f6fa",
+                bodyColor: "#b9c4d0",
+                padding: 10,
+                cornerRadius: 8
+            },
+            sportColors: {
+                running: "#22d37c",
+                cycling: "#f08050",
+                strength_training: "#f2cc26",
+                walking: "#38a9ea",
+                paddelball: "#56b9f2",
+                tennis_v2: "#3ee091",
+                breathwork: "#c4b8a6",
+                fallback: "#8b98a6"
+            },
+            hrZones: [
+                readVar("--hr-z1", "#8b98a6"),
+                readVar("--hr-z2", "#22d37c"),
+                readVar("--hr-z3", "#38a9ea"),
+                readVar("--hr-z4", "#f2cc26"),
+                readVar("--hr-z5", "#ff6b7c")
+            ]
+        };
+    }
+
+    const pine = readVar("--accent-pine", "#135e42");
+    const terracotta = readVar("--accent-terracotta", "#9e3b18");
+    const fjord = readVar("--accent-fjord", "#1a5470");
+    const ochre = readVar("--accent-ochre", "#854b07");
+    const oxblood = readVar("--accent-oxblood", "#a61f31");
+    const bronze = readVar("--accent-bronze", "#574e42");
+
+    return {
+        isDark: false,
+        bgCard: readVar("--bg-card", "#ffffff"),
+        bgElevated: readVar("--bg-elevated", "#faf7f1"),
+        bgSubtle: readVar("--bg-subtle", "#ece5d8"),
+        border: readVar("--border-color", "#ece5d8"),
+        textPrimary: readVar("--text-primary", "#19211c"),
+        textSecondary: readVar("--text-secondary", "#435048"),
+        textMuted: readVar("--text-muted", "#5c6961"),
+        gridColor: "rgba(25, 33, 28, 0.08)",
+        zeroLineColor: "rgba(25, 33, 28, 0.22)",
+        pointBorderColor: "#ffffff",
+        pine,
+        pineSoft: "rgba(19, 94, 66, 0.42)",
+        pineMid: "rgba(19, 94, 66, 0.45)",
+        pineHover: "#135e42",
+        pineFill: "rgba(19, 94, 66, 0.12)",
+        terracotta,
+        terracottaSoft: "rgba(158, 59, 24, 0.72)",
+        terracottaFill: "rgba(158, 59, 24, 0.10)",
+        terracottaGradTop: "rgba(194, 77, 35, 0.24)",
+        terracottaGradBottom: "rgba(194, 77, 35, 0.02)",
+        fjord,
+        fjordSoft: "rgba(26, 84, 112, 0.72)",
+        fjordFill: "rgba(26, 84, 112, 0.12)",
+        ochre,
+        oxblood,
+        oxbloodSoft: "rgba(201, 42, 62, 0.72)",
+        oxbloodGradTop: "rgba(201, 42, 62, 0.22)",
+        oxbloodGradBottom: "rgba(201, 42, 62, 0.02)",
+        bronze,
+        lightSleep: "#8c8273",
+        sleepDeep: readVar("--sleep-deep", "#1a5470"),
+        sleepRem: readVar("--sleep-rem", "#1f7a58"),
+        sleepAwake: readVar("--sleep-awake", "#a61f31"),
+        tooltip: { ...CHART_TOOLTIP_STYLE },
+        sportColors: {
+            ...SPORT_COLOR_MAP,
+            fallback: "#5c6961"
+        },
+        hrZones: [
+            readVar("--hr-z1", "#7a7165"),
+            readVar("--hr-z2", "#1f7a58"),
+            readVar("--hr-z3", "#256f91"),
+            readVar("--hr-z4", "#b56b0d"),
+            readVar("--hr-z5", "#c92a3e")
+        ]
+    };
+}
+
 function svgSafeNum(val) {
     if (val === null || val === undefined || val === "") return null;
     const n = Number(val);
@@ -802,24 +977,26 @@ function svgCoord(val, fallback = 0) {
 }
 
 function buildSvgEmptyChart(title, message) {
+    const pal = getThemePalette();
     const safeTitle = escapeHtml(title || "Grafik Telemetri");
     const safeMsg = escapeHtml(message || "Belum ada data untuk ditampilkan");
-    return `<svg viewBox="0 0 560 200" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${safeTitle}">
-        <rect x="1" y="1" width="558" height="198" rx="8" fill="#faf7f1" stroke="#ece5d8" stroke-width="1"/>
-        <text x="280" y="90" text-anchor="middle" fill="#19211c" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${safeTitle}</text>
-        <text x="280" y="114" text-anchor="middle" fill="#5c6961" font-size="11" font-family="Plus Jakarta Sans, sans-serif">${safeMsg}</text>
+    return `<svg class="offline-svg-chart" viewBox="0 0 560 200" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${safeTitle}">
+        <rect x="1" y="1" width="558" height="198" rx="8" fill="${pal.bgElevated}" stroke="${pal.border}" stroke-width="1"/>
+        <text x="280" y="90" text-anchor="middle" fill="${pal.textPrimary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${safeTitle}</text>
+        <text x="280" y="114" text-anchor="middle" fill="${pal.textMuted}" font-size="11" font-family="Plus Jakarta Sans, sans-serif">${safeMsg}</text>
     </svg>`;
 }
 
 function buildOfflineSeriesAxes(w, h, pad, minVal, maxVal, labels, legendItems) {
+    const pal = getThemePalette();
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
     const gridLines = [0, 0.5, 1].map(frac => {
         const y = svgCoord(pad.top + plotH * (1 - frac));
         const val = minVal + (maxVal - minVal) * frac;
         const lbl = Math.abs(val) >= 1000 ? Math.round(val).toLocaleString("id-ID") : (Number.isInteger(val) ? String(val) : val.toFixed(1));
-        return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="rgba(25,33,28,0.10)" stroke-width="1"/>
-                <text x="${pad.left - 6}" y="${svgCoord(y + 3)}" text-anchor="end" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">${escapeHtml(lbl)}</text>`;
+        return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="${pal.gridColor}" stroke-width="1"/>
+                <text x="${pad.left - 6}" y="${svgCoord(y + 3)}" text-anchor="end" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">${escapeHtml(lbl)}</text>`;
     }).join("");
 
     const xTicks = [];
@@ -830,7 +1007,7 @@ function buildOfflineSeriesAxes(w, h, pad, minVal, maxVal, labels, legendItems) 
                 ? pad.left + plotW / 2
                 : pad.left + (idx / (labels.length - 1)) * plotW;
             const anchor = idx === 0 ? "start" : (idx === labels.length - 1 ? "end" : "middle");
-            xTicks.push(`<text x="${svgCoord(x)}" y="${h - 6}" text-anchor="${anchor}" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">${escapeHtml(labels[idx] || "")}</text>`);
+            xTicks.push(`<text x="${svgCoord(x)}" y="${h - 6}" text-anchor="${anchor}" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">${escapeHtml(labels[idx] || "")}</text>`);
         });
     }
 
@@ -840,7 +1017,7 @@ function buildOfflineSeriesAxes(w, h, pad, minVal, maxVal, labels, legendItems) 
         legendSvg = legendItems.map(item => {
             const g = `<g transform="translate(${curX}, 12)">
                 <rect x="0" y="-7" width="8" height="8" rx="2" fill="${escapeHtml(item.color)}"/>
-                <text x="12" y="0" fill="#435048" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(item.label)}</text>
+                <text x="12" y="0" fill="${pal.textSecondary}" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(item.label)}</text>
             </g>`;
             curX += 18 + (String(item.label || "").length * 6.2) + 12;
             return g;
@@ -853,6 +1030,8 @@ function buildOfflineSeriesAxes(w, h, pad, minVal, maxVal, labels, legendItems) 
 function buildStepsOfflineSvg(history) {
     const safeHist = Array.isArray(history) ? history : [];
     if (safeHist.length === 0) return buildSvgEmptyChart("Tren Langkah & Aktivitas Harian", "Belum ada riwayat langkah");
+    const pal = getThemePalette();
+    const targetColor = pal.isDark ? pal.fjord : "#1a5470";
     const steps = safeHist.map(d => svgSafeNum(d && d.total_steps) ?? 0);
     const goals = safeHist.map(d => svgSafeNum(d && d.step_goal) ?? 4370);
     const maxVal = Math.max(1000, ...steps, ...goals) * 1.08;
@@ -867,7 +1046,7 @@ function buildStepsOfflineSvg(history) {
         const barH = svgCoord(Math.max(0, (val / maxVal) * plotH));
         const x = svgCoord(pad.left + i * stepSlot + (stepSlot - barW) / 2);
         const y = svgCoord(pad.top + plotH - barH);
-        const fill = val >= goals[i] ? "#135e42" : "rgba(19,94,66,0.42)";
+        const fill = val >= goals[i] ? pal.pine : pal.pineSoft;
         return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${barH}" rx="2" fill="${fill}"/>`;
     }).join("");
 
@@ -878,22 +1057,23 @@ function buildStepsOfflineSvg(history) {
     }).join(" ");
 
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, maxVal, labels, [
-        { label: "Target Tercapai", color: "#135e42" },
-        { label: "Di Bawah Target", color: "rgba(19,94,66,0.42)" },
-        { label: "Target", color: "#1a5470" }
+        { label: "Target Tercapai", color: pal.pine },
+        { label: "Di Bawah Target", color: pal.pineSoft },
+        { label: "Target", color: targetColor }
     ]);
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tren Langkah Harian">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tren Langkah Harian">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
         ${bars}
-        ${goalPts ? `<polyline points="${goalPts}" fill="none" stroke="#1a5470" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
+        ${goalPts ? `<polyline points="${goalPts}" fill="none" stroke="${targetColor}" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
     </svg>`;
 }
 
 function buildBodyBatteryOfflineSvg(history, mode) {
     const safeHist = Array.isArray(history) ? history : [];
     if (safeHist.length === 0) return buildSvgEmptyChart("Body Battery & Stres", "Belum ada data pemulihan");
+    const pal = getThemePalette();
     const w = 560, h = 200, pad = { top: 26, right: 16, bottom: 24, left: 40 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
@@ -917,23 +1097,23 @@ function buildBodyBatteryOfflineSvg(history, mode) {
             let out = "";
             if (charged[i] != null) {
                 const bh = svgCoord((charged[i] / maxAbs) * (plotH / 2));
-                out += `<rect x="${x}" y="${svgCoord(zeroY - bh)}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="#135e42"/>`;
+                out += `<rect x="${x}" y="${svgCoord(zeroY - bh)}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${pal.pine}"/>`;
             }
             if (drained[i] != null) {
                 const bh = svgCoord((Math.abs(drained[i]) / maxAbs) * (plotH / 2));
-                out += `<rect x="${x}" y="${zeroY}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="#a61f31"/>`;
+                out += `<rect x="${x}" y="${zeroY}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${pal.oxblood}"/>`;
             }
             return out;
         }).join("");
 
         const axes = buildOfflineSeriesAxes(w, h, pad, -maxAbs, maxAbs, labels, [
-            { label: "Charged (+)", color: "#135e42" },
-            { label: "Drained (-)", color: "#a61f31" }
+            { label: "Charged (+)", color: pal.pine },
+            { label: "Drained (-)", color: pal.oxblood }
         ]);
-        return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Body Battery Charged vs Drained">
-            <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+        return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Body Battery Charged vs Drained">
+            <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
             ${axes}
-            <line x1="${pad.left}" y1="${zeroY}" x2="${pad.left + plotW}" y2="${zeroY}" stroke="rgba(25,33,28,0.22)" stroke-width="1"/>
+            <line x1="${pad.left}" y1="${zeroY}" x2="${pad.left + plotW}" y2="${zeroY}" stroke="${pal.zeroLineColor}" stroke-width="1"/>
             ${bars}
         </svg>`;
     }
@@ -950,26 +1130,27 @@ function buildBodyBatteryOfflineSvg(history, mode) {
     if (bbPts.length === 0 && stressPts.length === 0) return buildSvgEmptyChart("Body Battery & Stres", "Belum ada data Body Battery");
 
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, 100, labels, [
-        { label: "Body Battery", color: "#9e3b18" },
-        { label: "Stres", color: "#a61f31" }
+        { label: "Body Battery", color: pal.terracotta },
+        { label: "Stres", color: pal.oxblood }
     ]);
     const bbPoly = bbPts.map(p => `${p.x},${p.y}`).join(" ");
     const bbArea = bbPts.length >= 2 ? `${bbPts[0].x},${pad.top + plotH} ${bbPoly} ${bbPts[bbPts.length - 1].x},${pad.top + plotH}` : "";
     const stressPoly = stressPts.map(p => `${p.x},${p.y}`).join(" ");
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Body Battery Peak dan Stres Harian">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Body Battery Peak dan Stres Harian">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
-        ${bbArea ? `<polygon points="${bbArea}" fill="rgba(158,59,24,0.12)"/>` : ""}
-        ${bbPts.length >= 2 ? `<polyline points="${bbPoly}" fill="none" stroke="#9e3b18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-        ${bbPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="#9e3b18"/>`).join("")}
-        ${stressPts.length >= 2 ? `<polyline points="${stressPoly}" fill="none" stroke="#a61f31" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
+        ${bbArea ? `<polygon points="${bbArea}" fill="${pal.terracottaFill}"/>` : ""}
+        ${bbPts.length >= 2 ? `<polyline points="${bbPoly}" fill="none" stroke="${pal.terracotta}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${bbPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="${pal.terracotta}"/>`).join("")}
+        ${stressPts.length >= 2 ? `<polyline points="${stressPoly}" fill="none" stroke="${pal.oxblood}" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
     </svg>`;
 }
 
 function buildSleepOfflineSvg(history) {
     const safeHist = Array.isArray(history) ? history : [];
     if (safeHist.length === 0) return buildSvgEmptyChart("Kualitas & Durasi Tidur", "Belum ada data tidur");
+    const pal = getThemePalette();
     const w = 560, h = 200, pad = { top: 26, right: 16, bottom: 24, left: 40 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
@@ -986,7 +1167,7 @@ function buildSleepOfflineSvg(history) {
         const bh = svgCoord((clamped / 100) * plotH);
         const x = svgCoord(pad.left + i * slot + (slot - barW) / 2);
         const y = svgCoord(pad.top + plotH - bh);
-        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="rgba(26,84,112,0.72)"/>`;
+        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${pal.fjordSoft}"/>`;
     }).join("");
 
     const durPts = [];
@@ -1003,16 +1184,16 @@ function buildSleepOfflineSvg(history) {
 
     if (!hasAny) return buildSvgEmptyChart("Kualitas & Durasi Tidur", "Menunggu data tidur malam");
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, 100, labels, [
-        { label: "Skor Tidur", color: "#1a5470" },
-        { label: "Durasi (Jam)", color: "#9e3b18" }
+        { label: "Skor Tidur", color: pal.fjord },
+        { label: "Durasi (Jam)", color: pal.terracotta }
     ]);
     const durPoly = durPts.map(p => `${p.x},${p.y}`).join(" ");
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kualitas dan Durasi Tidur">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kualitas dan Durasi Tidur">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
         ${bars}
-        ${durPts.length >= 2 ? `<polyline points="${durPoly}" fill="none" stroke="#9e3b18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-        ${durPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="#9e3b18"/>`).join("")}
+        ${durPts.length >= 2 ? `<polyline points="${durPoly}" fill="none" stroke="${pal.terracotta}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${durPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="${pal.terracotta}"/>`).join("")}
     </svg>`;
 }
 
@@ -1025,6 +1206,8 @@ function buildRhrOfflineSvg(history) {
     });
     if (valid.length === 0) return buildSvgEmptyChart("Resting Heart Rate (RHR)", "Belum ada data RHR");
 
+    const pal = getThemePalette();
+    const rhrAreaFill = pal.isDark ? "rgba(255,107,124,0.14)" : "rgba(166,31,49,0.10)";
     const w = 560, h = 200, pad = { top: 26, right: 16, bottom: 24, left: 40 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
@@ -1044,21 +1227,23 @@ function buildRhrOfflineSvg(history) {
     const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
     const area = pts.length >= 2 ? `${pts[0].x},${pad.top + plotH} ${poly} ${pts[pts.length - 1].x},${pad.top + plotH}` : "";
     const axes = buildOfflineSeriesAxes(w, h, pad, minVal, maxVal, labels, [
-        { label: "Resting HR (BPM)", color: "#a61f31" }
+        { label: "Resting HR (BPM)", color: pal.oxblood }
     ]);
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Resting Heart Rate">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Resting Heart Rate">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
-        ${area ? `<polygon points="${area}" fill="rgba(166,31,49,0.10)"/>` : ""}
-        ${pts.length >= 2 ? `<polyline points="${poly}" fill="none" stroke="#a61f31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-        ${pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="#a61f31"/>`).join("")}
+        ${area ? `<polygon points="${area}" fill="${rhrAreaFill}"/>` : ""}
+        ${pts.length >= 2 ? `<polyline points="${poly}" fill="none" stroke="${pal.oxblood}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${pal.oxblood}"/>`).join("")}
     </svg>`;
 }
 
 function buildCorrelationOfflineSvg(history, sleepMode) {
     const safeHist = Array.isArray(history) ? history : [];
     if (safeHist.length === 0) return buildSvgEmptyChart("Matriks Korelasi Pemulihan", "Belum ada data korelasi");
+    const pal = getThemePalette();
+    const sleepBarFill = pal.isDark ? "rgba(56,169,234,0.68)" : "rgba(26,84,112,0.65)";
     const w = 560, h = 200, pad = { top: 26, right: 16, bottom: 24, left: 40 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
@@ -1083,7 +1268,7 @@ function buildCorrelationOfflineSvg(history, sleepMode) {
         const bh = svgCoord((norm / 100) * plotH);
         const x = svgCoord(pad.left + i * slot + (slot - barW) / 2);
         const y = svgCoord(pad.top + plotH - bh);
-        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="rgba(26,84,112,0.65)"/>`;
+        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${sleepBarFill}"/>`;
     }).join("");
 
     const bbPts = [];
@@ -1106,17 +1291,17 @@ function buildCorrelationOfflineSvg(history, sleepMode) {
 
     if (!hasAny) return buildSvgEmptyChart("Matriks Korelasi Pemulihan", "Menunggu data tidur & Body Battery");
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, 100, labels, [
-        { label: isDur ? "Durasi Tidur" : "Skor Tidur", color: "#1a5470" },
-        { label: "Body Battery", color: "#9e3b18" },
-        { label: "RHR", color: "#a61f31" }
+        { label: isDur ? "Durasi Tidur" : "Skor Tidur", color: pal.fjord },
+        { label: "Body Battery", color: pal.terracotta },
+        { label: "RHR", color: pal.oxblood }
     ]);
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Korelasi Pemulihan">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Korelasi Pemulihan">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
         ${bars}
-        ${bbPts.length >= 2 ? `<polyline points="${bbPts.join(" ")}" fill="none" stroke="#9e3b18" stroke-width="2"/>` : ""}
-        ${rhrPts.length >= 2 ? `<polyline points="${rhrPts.join(" ")}" fill="none" stroke="#a61f31" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
+        ${bbPts.length >= 2 ? `<polyline points="${bbPts.join(" ")}" fill="none" stroke="${pal.terracotta}" stroke-width="2"/>` : ""}
+        ${rhrPts.length >= 2 ? `<polyline points="${rhrPts.join(" ")}" fill="none" stroke="${pal.oxblood}" stroke-width="1.8" stroke-dasharray="4 3"/>` : ""}
     </svg>`;
 }
 
@@ -1135,6 +1320,7 @@ function buildSleepArchOfflineSvg(history) {
         return buildSvgEmptyChart("Arsitektur Fase Tidur", "Belum ada data fase tidur");
     }
 
+    const pal = getThemePalette();
     const w = 560, h = 200, pad = { top: 26, right: 16, bottom: 24, left: 40 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
@@ -1146,10 +1332,10 @@ function buildSleepArchOfflineSvg(history) {
     const stackBars = safeHist.map((d, i) => {
         if (!d) return "";
         const segs = [
-            { hrs: Math.max(0, (svgSafeNum(d.deep_sleep_sec) ?? 0) / 3600), color: "#1a5470" },
-            { hrs: Math.max(0, (svgSafeNum(d.rem_sleep_sec) ?? 0) / 3600), color: "#1f7a58" },
-            { hrs: Math.max(0, (svgSafeNum(d.light_sleep_sec) ?? 0) / 3600), color: "#8c8273" },
-            { hrs: Math.max(0, (svgSafeNum(d.awake_sec) ?? 0) / 3600), color: "#a61f31" }
+            { hrs: Math.max(0, (svgSafeNum(d.deep_sleep_sec) ?? 0) / 3600), color: pal.sleepDeep },
+            { hrs: Math.max(0, (svgSafeNum(d.rem_sleep_sec) ?? 0) / 3600), color: pal.sleepRem },
+            { hrs: Math.max(0, (svgSafeNum(d.light_sleep_sec) ?? 0) / 3600), color: pal.lightSleep },
+            { hrs: Math.max(0, (svgSafeNum(d.awake_sec) ?? 0) / 3600), color: pal.sleepAwake }
         ];
         let curY = pad.top + plotH;
         const x = svgCoord(pad.left + i * slot + (slot - barW) / 2);
@@ -1162,14 +1348,14 @@ function buildSleepArchOfflineSvg(history) {
     }).join("");
 
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, scaleMax, labels, [
-        { label: "Deep", color: "#1a5470" },
-        { label: "REM", color: "#1f7a58" },
-        { label: "Light", color: "#8c8273" },
-        { label: "Awake", color: "#a61f31" }
+        { label: "Deep", color: pal.sleepDeep },
+        { label: "REM", color: pal.sleepRem },
+        { label: "Light", color: pal.lightSleep },
+        { label: "Awake", color: pal.sleepAwake }
     ]);
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Arsitektur Fase Tidur">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Arsitektur Fase Tidur">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
         ${stackBars}
     </svg>`;
@@ -1177,6 +1363,7 @@ function buildSleepArchOfflineSvg(history) {
 
 function buildTrainingLoadScatterOfflineSvg(activities) {
     const acts = Array.isArray(activities) ? activities : [];
+    const pal = getThemePalette();
     const pts = [];
     acts.forEach(a => {
         if (!a) return;
@@ -1186,7 +1373,7 @@ function buildTrainingLoadScatterOfflineSvg(activities) {
         pts.push({
             x: Math.max(0, Math.min(5, ae ?? 0)),
             y: Math.max(0, Math.min(5, an ?? 0)),
-            color: SPORT_COLOR_MAP[a.activity_type] || "#5c6961",
+            color: pal.sportColors[a.activity_type] || pal.textMuted,
             name: a.activity_name || (ACTIVITY_TYPE_LABELS[a.activity_type] || a.activity_type || "Latihan")
         });
     });
@@ -1202,21 +1389,21 @@ function buildTrainingLoadScatterOfflineSvg(activities) {
     const grid = [0, 1, 2, 3, 4, 5].map(v => {
         const y = svgCoord(pad.top + plotH - (v / 5) * plotH);
         const x = svgCoord(pad.left + (v / 5) * plotW);
-        return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="rgba(25,33,28,0.08)" stroke-width="1"/>
-                <line x1="${x}" y1="${pad.top}" x2="${x}" y2="${pad.top + plotH}" stroke="rgba(25,33,28,0.08)" stroke-width="1"/>
-                <text x="${pad.left - 8}" y="${svgCoord(y + 3)}" text-anchor="end" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">${v}</text>
-                <text x="${x}" y="${h - 10}" text-anchor="middle" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">${v}</text>`;
+        return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="${pal.gridColor}" stroke-width="1"/>
+                <line x1="${x}" y1="${pad.top}" x2="${x}" y2="${pad.top + plotH}" stroke="${pal.gridColor}" stroke-width="1"/>
+                <text x="${pad.left - 8}" y="${svgCoord(y + 3)}" text-anchor="end" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">${v}</text>
+                <text x="${x}" y="${h - 10}" text-anchor="middle" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">${v}</text>`;
     }).join("");
 
     const circles = pts.map(p => {
         const cx = svgCoord(pad.left + (p.x / 5) * plotW);
         const cy = svgCoord(pad.top + plotH - (p.y / 5) * plotH);
-        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${escapeHtml(p.color)}" fill-opacity="0.82" stroke="#ffffff" stroke-width="1"><title>${escapeHtml(p.name)} (${p.x.toFixed(1)} / ${p.y.toFixed(1)})</title></circle>`;
+        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${escapeHtml(p.color)}" fill-opacity="0.85" stroke="${pal.pointBorderColor}" stroke-width="1"><title>${escapeHtml(p.name)} (${p.x.toFixed(1)} / ${p.y.toFixed(1)})</title></circle>`;
     }).join("");
 
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Aerobic vs Anaerobic Training Effect Matrix">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
-        <text x="${pad.left}" y="14" fill="#435048" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">Aerobic (X) vs Anaerobic Training Effect (Y)</text>
+    return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Aerobic vs Anaerobic Training Effect Matrix">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
+        <text x="${pad.left}" y="14" fill="${pal.textSecondary}" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">Aerobic (X) vs Anaerobic Training Effect (Y)</text>
         ${grid}
         ${circles}
     </svg>`;
@@ -1279,17 +1466,22 @@ function renderStepsChart(history) {
         return;
     }
     hideChartOfflineFallback(canvas);
+    const pal = getThemePalette();
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
     const labels = history.map(d => formatDateLabel(d.calendar_date));
     const stepsData = history.map(d => d.total_steps != null ? Number(d.total_steps) : 0);
     const goalData = history.map(d => d.step_goal != null ? Number(d.step_goal) : 4370);
     const calorieData = history.map(d => d.active_calories != null ? Number(d.active_calories) : 0);
-    const stepBarColors = stepsData.map((s, idx) => s >= goalData[idx] ? '#135e42' : 'rgba(19, 94, 66, 0.42)');
+    const stepBarColors = stepsData.map((s, idx) => s >= goalData[idx] ? pal.pine : pal.pineSoft);
 
     const compact = isCompactViewport();
-    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
-    const yTicks = compact ? { font: { size: 10 } } : undefined;
-    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12, font: { size: 11 } };
+    const xTicks = compact
+        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+        : { color: pal.textSecondary };
+    const yTicks = compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary };
+    const legendLabels = compact
+        ? { boxWidth: 10, font: { size: 10 }, color: pal.textSecondary }
+        : { boxWidth: 12, font: { size: 11 }, color: pal.textSecondary };
 
     if (stepsChart) stepsChart.destroy();
 
@@ -1302,7 +1494,7 @@ function renderStepsChart(history) {
                     label: 'Langkah Harian',
                     data: stepsData,
                     backgroundColor: stepBarColors,
-                    hoverBackgroundColor: '#135e42',
+                    hoverBackgroundColor: pal.pineHover,
                     borderRadius: 6,
                     yAxisID: 'y',
                     order: 2
@@ -1311,7 +1503,7 @@ function renderStepsChart(history) {
                     label: 'Target Langkah',
                     data: goalData,
                     type: 'line',
-                    borderColor: '#256f91',
+                    borderColor: pal.isDark ? pal.fjord : '#256f91',
                     borderWidth: 2,
                     borderDash: [5, 5],
                     pointRadius: 0,
@@ -1323,7 +1515,7 @@ function renderStepsChart(history) {
                     label: 'Kalori Aktif (kcal)',
                     data: calorieData,
                     type: 'line',
-                    borderColor: '#b56b0d',
+                    borderColor: pal.isDark ? pal.ochre : '#b56b0d',
                     borderWidth: 2,
                     pointRadius: 2,
                     yAxisID: 'y1',
@@ -1337,12 +1529,12 @@ function renderStepsChart(history) {
             interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: { position: 'top', labels: legendLabels },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                tooltip: { ...pal.tooltip }
             },
             scales: {
-                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
-                y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) },
-                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, ...(yTicks ? { ticks: yTicks } : {}) }
+                x: { grid: { display: false }, ticks: xTicks },
+                y: { type: 'linear', display: true, position: 'left', grid: { color: pal.gridColor }, ticks: yTicks },
+                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, ticks: yTicks }
             }
         }
     });
@@ -1357,12 +1549,17 @@ function renderBodyBatteryChart(history) {
         return;
     }
     hideChartOfflineFallback(canvas);
+    const pal = getThemePalette();
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
     const labels = history.map(d => formatDateLabel(d.calendar_date));
     const compact = isCompactViewport();
-    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
-    const yTicks = compact ? { font: { size: 10 } } : undefined;
-    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
+    const xTicks = compact
+        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+        : { color: pal.textSecondary };
+    const yTicks = compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary };
+    const legendLabels = compact
+        ? { boxWidth: 10, font: { size: 10 }, color: pal.textSecondary }
+        : { boxWidth: 12, color: pal.textSecondary };
 
     if (bodyBatteryChart) bodyBatteryChart.destroy();
 
@@ -1381,16 +1578,16 @@ function renderBodyBatteryChart(history) {
                     {
                         label: 'Charged (+)',
                         data: chargedData,
-                        backgroundColor: 'rgba(31, 122, 88, 0.78)',
-                        hoverBackgroundColor: '#135e42',
+                        backgroundColor: pal.isDark ? 'rgba(34, 211, 124, 0.78)' : 'rgba(31, 122, 88, 0.78)',
+                        hoverBackgroundColor: pal.pine,
                         borderRadius: 4,
                         order: 2
                     },
                     {
                         label: 'Drained (-)',
                         data: drainedData,
-                        backgroundColor: 'rgba(201, 42, 62, 0.72)',
-                        hoverBackgroundColor: '#a61f31',
+                        backgroundColor: pal.oxbloodSoft,
+                        hoverBackgroundColor: pal.oxblood,
                         borderRadius: 4,
                         order: 3
                     },
@@ -1398,8 +1595,8 @@ function renderBodyBatteryChart(history) {
                         label: 'Net Balance',
                         data: netData,
                         type: 'line',
-                        borderColor: '#1a5470',
-                        backgroundColor: '#1a5470',
+                        borderColor: pal.fjord,
+                        backgroundColor: pal.fjord,
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 2.5,
@@ -1415,11 +1612,11 @@ function renderBodyBatteryChart(history) {
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
                     legend: { position: 'top', labels: legendLabels },
-                    tooltip: { ...CHART_TOOLTIP_STYLE }
+                    tooltip: { ...pal.tooltip }
                 },
                 scales: {
-                    x: { stacked: true, grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
-                    y: { stacked: true, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
+                    x: { stacked: true, grid: { display: false }, ticks: xTicks },
+                    y: { stacked: true, grid: { color: pal.gridColor }, ticks: yTicks }
                 }
             }
         });
@@ -1431,9 +1628,9 @@ function renderBodyBatteryChart(history) {
     const bbFill = createVerticalGradient(
         ctx,
         canvas,
-        'rgba(194, 77, 35, 0.24)',
-        'rgba(194, 77, 35, 0.02)',
-        'rgba(194, 77, 35, 0.12)'
+        pal.terracottaGradTop,
+        pal.terracottaGradBottom,
+        pal.terracottaFill
     );
 
     bodyBatteryChart = new Chart(ctx, {
@@ -1444,7 +1641,7 @@ function renderBodyBatteryChart(history) {
                 {
                     label: 'Body Battery (Peak Pagi)',
                     data: bbMaxData,
-                    borderColor: '#9e3b18',
+                    borderColor: pal.terracotta,
                     backgroundColor: bbFill,
                     fill: true,
                     tension: 0.35,
@@ -1455,7 +1652,7 @@ function renderBodyBatteryChart(history) {
                 {
                     label: 'Tingkat Stres Harian',
                     data: stressData,
-                    borderColor: '#a61f31',
+                    borderColor: pal.oxblood,
                     borderDash: [4, 4],
                     fill: false,
                     tension: 0.35,
@@ -1471,11 +1668,11 @@ function renderBodyBatteryChart(history) {
             interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: { position: 'top', labels: legendLabels },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                tooltip: { ...pal.tooltip }
             },
             scales: {
-                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
-                y: { min: 0, max: 100, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
+                x: { grid: { display: false }, ticks: xTicks },
+                y: { min: 0, max: 100, grid: { color: pal.gridColor }, ticks: yTicks }
             }
         }
     });
@@ -1490,6 +1687,7 @@ function renderSleepChart(history) {
         return;
     }
     hideChartOfflineFallback(canvas);
+    const pal = getThemePalette();
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
     const labels = history.map(d => formatDateLabel(d.calendar_date));
     const scores = history.map(d => d.sleep_score != null ? Number(d.sleep_score) : null);
@@ -1498,9 +1696,13 @@ function renderSleepChart(history) {
         return (sec != null && sec > 0) ? Number((sec / 3600).toFixed(1)) : null;
     });
     const compact = isCompactViewport();
-    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
-    const yTicks = compact ? { font: { size: 10 } } : undefined;
-    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
+    const xTicks = compact
+        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+        : { color: pal.textSecondary };
+    const yTicks = compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary };
+    const legendLabels = compact
+        ? { boxWidth: 10, font: { size: 10 }, color: pal.textSecondary }
+        : { boxWidth: 12, color: pal.textSecondary };
 
     if (sleepChart) sleepChart.destroy();
 
@@ -1512,8 +1714,8 @@ function renderSleepChart(history) {
                 {
                     label: 'Skor Tidur (0-100)',
                     data: scores,
-                    backgroundColor: 'rgba(26, 84, 112, 0.74)',
-                    hoverBackgroundColor: '#1a5470',
+                    backgroundColor: pal.fjordSoft,
+                    hoverBackgroundColor: pal.fjord,
                     borderRadius: 6,
                     yAxisID: 'y'
                 },
@@ -1521,7 +1723,7 @@ function renderSleepChart(history) {
                     label: 'Durasi Tidur (Jam)',
                     data: durations,
                     type: 'line',
-                    borderColor: '#c24d23',
+                    borderColor: pal.isDark ? pal.terracotta : '#c24d23',
                     borderWidth: 2,
                     pointRadius: 3,
                     spanGaps: true,
@@ -1535,12 +1737,12 @@ function renderSleepChart(history) {
             interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: { position: 'top', labels: legendLabels },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                tooltip: { ...pal.tooltip }
             },
             scales: {
-                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
-                y: { min: 0, max: 100, position: 'left', grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) },
-                y1: { min: 0, max: 12, position: 'right', grid: { drawOnChartArea: false }, ...(yTicks ? { ticks: yTicks } : {}) }
+                x: { grid: { display: false }, ticks: xTicks },
+                y: { min: 0, max: 100, position: 'left', grid: { color: pal.gridColor }, ticks: yTicks },
+                y1: { min: 0, max: 12, position: 'right', grid: { drawOnChartArea: false }, ticks: yTicks }
             }
         }
     });
@@ -1555,20 +1757,25 @@ function renderRHRChart(history) {
         return;
     }
     hideChartOfflineFallback(canvas);
+    const pal = getThemePalette();
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
     const labels = history.map(d => formatDateLabel(d.calendar_date));
     const rhrData = history.map(d => d.resting_hr != null ? Number(d.resting_hr) : null);
     const rhrFill = createVerticalGradient(
         ctx,
         canvas,
-        'rgba(201, 42, 62, 0.22)',
-        'rgba(201, 42, 62, 0.02)',
-        'rgba(201, 42, 62, 0.10)'
+        pal.oxbloodGradTop,
+        pal.oxbloodGradBottom,
+        pal.isDark ? 'rgba(255, 107, 124, 0.12)' : 'rgba(201, 42, 62, 0.10)'
     );
     const compact = isCompactViewport();
-    const xTicks = compact ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } : undefined;
-    const yTicks = compact ? { font: { size: 10 } } : undefined;
-    const legendLabels = compact ? { boxWidth: 10, font: { size: 10 } } : { boxWidth: 12 };
+    const xTicks = compact
+        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+        : { color: pal.textSecondary };
+    const yTicks = compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary };
+    const legendLabels = compact
+        ? { boxWidth: 10, font: { size: 10 }, color: pal.textSecondary }
+        : { boxWidth: 12, color: pal.textSecondary };
 
     if (rhrChart) rhrChart.destroy();
 
@@ -1580,7 +1787,7 @@ function renderRHRChart(history) {
                 {
                     label: 'Resting Heart Rate (BPM)',
                     data: rhrData,
-                    borderColor: '#a61f31',
+                    borderColor: pal.oxblood,
                     backgroundColor: rhrFill,
                     fill: true,
                     tension: 0.35,
@@ -1595,11 +1802,11 @@ function renderRHRChart(history) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { position: 'top', labels: legendLabels },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                tooltip: { ...pal.tooltip }
             },
             scales: {
-                x: { grid: { display: false }, ...(xTicks ? { ticks: xTicks } : {}) },
-                y: { suggestedMin: 45, suggestedMax: 65, grid: { color: 'rgba(25, 33, 28, 0.08)' }, ...(yTicks ? { ticks: yTicks } : {}) }
+                x: { grid: { display: false }, ticks: xTicks },
+                y: { suggestedMin: 45, suggestedMax: 65, grid: { color: pal.gridColor }, ticks: yTicks }
             }
         }
     });
@@ -1695,16 +1902,17 @@ function renderRecoveryCorrelationChart(history) {
         recoveryCorrelationChart.destroy();
     }
 
+    const pal = getThemePalette();
     const compact = isCompactViewport();
     const veryNarrow = isVeryNarrowViewport();
     const scales = {
         x: {
             grid: {
-                color: 'rgba(25, 33, 28, 0.08)'
+                color: pal.gridColor
             },
             ticks: compact
-                ? { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 10 } }
-                : { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 15 }
+                ? { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 10 }, color: pal.textSecondary }
+                : { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 15, color: pal.textSecondary }
         },
         y: {
             type: 'linear',
@@ -1714,11 +1922,11 @@ function renderRecoveryCorrelationChart(history) {
             title: {
                 display: !veryNarrow,
                 text: isDurationMode ? 'Body Battery Puncak (0–100)' : 'Skor Tidur & Body Battery (0–100)',
-                color: '#435048'
+                color: pal.textSecondary
             },
-            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
+            ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
             grid: {
-                color: 'rgba(25, 33, 28, 0.08)'
+                color: pal.gridColor
             }
         },
         y1: {
@@ -1729,9 +1937,9 @@ function renderRecoveryCorrelationChart(history) {
             title: {
                 display: !veryNarrow,
                 text: 'Resting HR (BPM)',
-                color: '#a61f31'
+                color: pal.oxblood
             },
-            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
+            ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
             grid: {
                 drawOnChartArea: false
             }
@@ -1747,9 +1955,9 @@ function renderRecoveryCorrelationChart(history) {
             title: {
                 display: !veryNarrow,
                 text: 'Durasi Tidur (Jam)',
-                color: '#1a5470'
+                color: pal.fjord
             },
-            ...(compact ? { ticks: { font: { size: 10 } } } : {}),
+            ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
             grid: {
                 drawOnChartArea: false
             }
@@ -1761,8 +1969,8 @@ function renderRecoveryCorrelationChart(history) {
             label: sleepLabel,
             data: sleepData,
             type: 'bar',
-            backgroundColor: 'rgba(26, 84, 112, 0.72)',
-            hoverBackgroundColor: '#1a5470',
+            backgroundColor: pal.fjordSoft,
+            hoverBackgroundColor: pal.fjord,
             borderRadius: 4,
             yAxisID: isDurationMode ? 'y2' : 'y',
             order: 3
@@ -1771,13 +1979,13 @@ function renderRecoveryCorrelationChart(history) {
             label: 'Morning Body Battery Peak',
             data: bodyBatteryData,
             type: 'line',
-            borderColor: '#9e3b18',
-            backgroundColor: 'rgba(158, 59, 24, 0.10)',
+            borderColor: pal.terracotta,
+            backgroundColor: pal.terracottaFill,
             borderWidth: 2.5,
             tension: 0.35,
             pointRadius: 3,
             pointHoverRadius: 5,
-            pointBackgroundColor: '#9e3b18',
+            pointBackgroundColor: pal.terracotta,
             fill: false,
             spanGaps: true,
             yAxisID: 'y',
@@ -1787,12 +1995,12 @@ function renderRecoveryCorrelationChart(history) {
             label: 'Resting Heart Rate (RHR)',
             data: rhrData,
             type: 'line',
-            borderColor: '#a61f31',
+            borderColor: pal.oxblood,
             borderWidth: 2,
             borderDash: [4, 4],
             pointRadius: 2.5,
             pointHoverRadius: 4.5,
-            pointBackgroundColor: '#a61f31',
+            pointBackgroundColor: pal.oxblood,
             fill: false,
             spanGaps: true,
             yAxisID: 'y1',
@@ -1820,11 +2028,11 @@ function renderRecoveryCorrelationChart(history) {
                         boxWidth: compact ? 8 : 8,
                         boxHeight: 8,
                         ...(compact ? { font: { size: 10 } } : {}),
-                        color: '#435048'
+                        color: pal.textSecondary
                     }
                 },
                 tooltip: {
-                    ...CHART_TOOLTIP_STYLE,
+                    ...pal.tooltip,
                     callbacks: {
                         label: function(context) {
                             const val = context.raw;
@@ -2885,7 +3093,9 @@ function renderAICoachIntelligence() {
 
     const readinessRingEl = document.getElementById("readinessRing");
     if (readinessRingEl && readinessRingEl.style && engineRecLatest && engineRecLatest.zone) {
-        const zHex = engineRecLatest.zone.hex || "#135e42";
+        const zHex = engineRecLatest.zone.colorToken
+            ? hexFromColorToken(engineRecLatest.zone.colorToken)
+            : (isWhoopDarkTheme() ? getThemePalette().pine : (engineRecLatest.zone.hex || "#135e42"));
         readinessRingEl.style.borderTopColor = zHex;
         readinessRingEl.style.borderRightColor = zHex;
     }
@@ -4416,13 +4626,14 @@ function formatSleepHM(sec) {
 function renderKPISparklines(history) {
     const safeHistory = Array.isArray(history) ? history : [];
     const last14Days = [...safeHistory].slice(0, 14).reverse(); // oldest to newest
+    const pal = getThemePalette();
 
     const configs = [
         {
             key: "steps",
             svgId: "kpiSparkSteps",
             deltaId: "kpiDeltaSteps",
-            color: "#135e42",
+            color: pal.pine,
             higherIsBetter: true,
             mode: "pct",
             unit: "",
@@ -4432,7 +4643,7 @@ function renderKPISparklines(history) {
             key: "bb",
             svgId: "kpiSparkBB",
             deltaId: "kpiDeltaBB",
-            color: "#9e3b18",
+            color: pal.terracotta,
             higherIsBetter: true,
             mode: "diff",
             unit: " vs 7h",
@@ -4446,7 +4657,7 @@ function renderKPISparklines(history) {
             key: "sleep",
             svgId: "kpiSparkSleep",
             deltaId: "kpiDeltaSleep",
-            color: "#1a5470",
+            color: pal.fjord,
             higherIsBetter: true,
             mode: "diff",
             unit: " vs 7h",
@@ -4456,7 +4667,7 @@ function renderKPISparklines(history) {
             key: "rhr",
             svgId: "kpiSparkRHR",
             deltaId: "kpiDeltaRHR",
-            color: "#a61f31",
+            color: pal.oxblood,
             higherIsBetter: false,
             mode: "diff",
             unit: " bpm",
@@ -4664,6 +4875,7 @@ function renderSleepArchitectureChart(history) {
     const lightData = sleepArchHistoryCache.map(d => toHours(d.light_sleep_sec));
     const awakeData = sleepArchHistoryCache.map(d => toHours(d.awake_sec));
 
+    const pal = getThemePalette();
     const compact = isCompactViewport();
     const veryNarrow = isVeryNarrowViewport();
     if (sleepArchitectureChart) sleepArchitectureChart.destroy();
@@ -4676,25 +4888,25 @@ function renderSleepArchitectureChart(history) {
                 {
                     label: 'Deep (Jam)',
                     data: deepData,
-                    backgroundColor: '#1a5470',
+                    backgroundColor: pal.sleepDeep,
                     borderRadius: 3
                 },
                 {
                     label: 'REM (Jam)',
                     data: remData,
-                    backgroundColor: '#1f7a58',
+                    backgroundColor: pal.sleepRem,
                     borderRadius: 3
                 },
                 {
                     label: 'Light (Jam)',
                     data: lightData,
-                    backgroundColor: '#8c8273',
+                    backgroundColor: pal.lightSleep,
                     borderRadius: 3
                 },
                 {
                     label: 'Awake (Jam)',
                     data: awakeData,
-                    backgroundColor: '#a61f31',
+                    backgroundColor: pal.sleepAwake,
                     borderRadius: 3
                 }
             ]
@@ -4718,7 +4930,7 @@ function renderSleepArchitectureChart(history) {
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    ...CHART_TOOLTIP_STYLE,
+                    ...pal.tooltip,
                     callbacks: {
                         label: (context) => {
                             const hrs = Number(context.raw) || 0;
@@ -4731,14 +4943,16 @@ function renderSleepArchitectureChart(history) {
                 x: {
                     stacked: true,
                     grid: { display: false },
-                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                    ticks: compact
+                        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+                        : { color: pal.textSecondary }
                 },
                 y: {
                     stacked: true,
                     min: 0,
-                    title: { display: !veryNarrow, text: 'Jam', color: '#435048' },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
-                    grid: { color: 'rgba(25, 33, 28, 0.08)' }
+                    title: { display: !veryNarrow, text: 'Jam', color: pal.textSecondary },
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
+                    grid: { color: pal.gridColor }
                 }
             }
         }
@@ -5197,6 +5411,7 @@ function renderTrainingLoadScatterChart(activities) {
     hideChartOfflineFallback(canvas);
     const ctx = typeof canvas.getContext === 'function' ? canvas.getContext("2d") : canvas;
 
+    const pal = getThemePalette();
     const grouped = new Map();
     activities.forEach(a => {
         if (a.aerobic_training_effect == null && a.anaerobic_training_effect == null) return;
@@ -5212,12 +5427,12 @@ function renderTrainingLoadScatterChart(activities) {
     });
 
     const datasets = Array.from(grouped.entries()).map(([typeKey, pts]) => {
-        const color = SPORT_COLOR_MAP[typeKey] || "#5c6961";
+        const color = pal.sportColors[typeKey] || pal.textMuted;
         return {
             label: ACTIVITY_TYPE_LABELS[typeKey] || typeKey,
             data: pts,
             backgroundColor: color,
-            borderColor: "#ffffff",
+            borderColor: pal.pointBorderColor,
             borderWidth: 1,
             pointRadius: 5.5,
             pointHoverRadius: 7.5
@@ -5246,9 +5461,9 @@ function renderTrainingLoadScatterChart(activities) {
                 }
             },
             plugins: {
-                legend: { position: 'top', labels: { boxWidth: 10, font: { size: compact ? 10 : 11 } } },
+                legend: { position: 'top', labels: { boxWidth: 10, font: { size: compact ? 10 : 11 }, color: pal.textSecondary } },
                 tooltip: {
-                    ...CHART_TOOLTIP_STYLE,
+                    ...pal.tooltip,
                     callbacks: {
                         label: (context) => {
                             const raw = context.raw || {};
@@ -5266,11 +5481,13 @@ function renderTrainingLoadScatterChart(activities) {
                     title: {
                         display: true,
                         text: veryNarrow ? 'Aerobic TE' : 'Aerobic Training Effect',
-                        color: '#435048',
+                        color: pal.textSecondary,
                         ...(compact ? { font: { size: 10 } } : {})
                     },
-                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } } } : {}),
-                    grid: { color: 'rgba(25, 33, 28, 0.08)' }
+                    ticks: compact
+                        ? { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 }, color: pal.textSecondary }
+                        : { color: pal.textSecondary },
+                    grid: { color: pal.gridColor }
                 },
                 y: {
                     min: 0,
@@ -5278,10 +5495,10 @@ function renderTrainingLoadScatterChart(activities) {
                     title: {
                         display: !veryNarrow,
                         text: 'Anaerobic Training Effect',
-                        color: '#435048'
+                        color: pal.textSecondary
                     },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
-                    grid: { color: 'rgba(25, 33, 28, 0.08)' }
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
+                    grid: { color: pal.gridColor }
                 }
             }
         }
@@ -5297,6 +5514,7 @@ function renderSportDistribution(activities) {
         return;
     }
 
+    const pal = getThemePalette();
     const totalSessions = activities.length;
     const sportStats = new Map();
     const zoneCounts = [0, 0, 0, 0, 0];
@@ -5322,7 +5540,7 @@ function renderSportDistribution(activities) {
     const sortedSports = Array.from(sportStats.values()).sort((a, b) => b.count - a.count);
     const sportsHtml = sortedSports.map(s => {
         const label = ACTIVITY_TYPE_LABELS[s.key] || s.key;
-        const color = SPORT_COLOR_MAP[s.key] || "#5c6961";
+        const color = pal.sportColors[s.key] || pal.textMuted;
         const pct = Math.round((s.count / totalSessions) * 100);
         const hrs = (s.sec / 3600).toFixed(1);
         const cal = Math.round(s.cal).toLocaleString("id-ID");
@@ -5350,11 +5568,12 @@ function renderSportDistribution(activities) {
     const hrRowsHtml = zoneDefs.map((zd, idx) => {
         const cnt = zoneCounts[idx];
         const pct = totalHrSessions > 0 ? Math.round((cnt / totalHrSessions) * 100) : 0;
+        const barColor = pal.isDark ? pal.hrZones[idx] : zd.color;
         return `
             <div class="hrz-dist-row">
                 <span>${zd.label}</span>
                 <div class="sport-dist-track">
-                    <div class="sport-dist-fill" style="width: ${pct}%; background: ${zd.color};"></div>
+                    <div class="sport-dist-fill" style="width: ${pct}%; background: ${barColor};"></div>
                 </div>
                 <span>${cnt} (${pct}%)</span>
             </div>
@@ -5602,13 +5821,15 @@ function toneClassFromToken(colorToken) {
 }
 
 function hexFromColorToken(colorToken) {
-    if (!colorToken) return "#1a5470";
+    const isDark = isWhoopDarkTheme();
+    if (!colorToken) return isDark ? "#38a9ea" : "#1a5470";
     const s = String(colorToken);
-    if (s.includes("pine")) return "#135e42";
-    if (s.includes("ochre")) return "#854b07";
-    if (s.includes("oxblood")) return "#a61f31";
-    if (s.includes("terracotta")) return "#9e3b18";
-    return "#1a5470";
+    if (s.includes("pine")) return isDark ? "#22d37c" : "#135e42";
+    if (s.includes("ochre")) return isDark ? "#f2cc26" : "#854b07";
+    if (s.includes("oxblood")) return isDark ? "#ff6b7c" : "#a61f31";
+    if (s.includes("terracotta")) return isDark ? "#f08050" : "#9e3b18";
+    if (s.includes("bronze")) return isDark ? "#c4b8a6" : "#574e42";
+    return isDark ? "#38a9ea" : "#1a5470";
 }
 
 function setPillTone(el, toneClass) {
@@ -5616,12 +5837,6 @@ function setPillTone(el, toneClass) {
     el.classList.remove("tone-pine", "tone-ochre", "tone-oxblood", "tone-fjord", "tone-terracotta");
     if (toneClass) el.classList.add(toneClass);
 }
-
-let selectedCycleDate = null;
-let selectedRecoveryModel = "whoop_pure";
-let selectedSleepPlannerMode = "peak";
-let selectedSleepPlannerWakeTime = "06:00";
-let selectedPaWindow = 7;
 
 function safeLSGet(key, fallback = null) {
     try {
@@ -5642,13 +5857,39 @@ function safeLSSet(key, value) {
 function applyWhoopTheme(theme) {
     const isDark = theme === "whoop-dark";
     if (typeof document !== "undefined" && document.documentElement) {
-        if (isDark) document.documentElement.setAttribute("data-theme", "whoop-dark");
-        else document.documentElement.removeAttribute("data-theme");
+        if (isDark && typeof document.documentElement.setAttribute === "function") {
+            document.documentElement.setAttribute("data-theme", "whoop-dark");
+        } else if (!isDark && typeof document.documentElement.removeAttribute === "function") {
+            document.documentElement.removeAttribute("data-theme");
+        }
     }
-    const btn = document.getElementById("themeToggleBtn");
-    const lbl = document.getElementById("themeToggleLabel");
-    if (btn) btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+    if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme && typeof metaTheme.setAttribute === "function") {
+            metaTheme.setAttribute("content", isDark ? "#0f1318" : "#f4efe6");
+        }
+    }
+    const btn = typeof document !== "undefined" ? document.getElementById("themeToggleBtn") : null;
+    const lbl = typeof document !== "undefined" ? document.getElementById("themeToggleLabel") : null;
+    const iconSvg = typeof document !== "undefined"
+        ? (document.getElementById("themeToggleIcon") || (btn && typeof btn.querySelector === "function" ? btn.querySelector("svg") : null))
+        : null;
+    if (btn && typeof btn.setAttribute === "function") {
+        btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+    }
     if (lbl) lbl.textContent = isDark ? "Sandstone Light" : "WHOOP Dark";
+    if (iconSvg) {
+        iconSvg.innerHTML = isDark
+            ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>'
+            : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    }
+    const pal = getThemePalette();
+    if (typeof Chart !== "undefined" && Chart.defaults) {
+        Chart.defaults.color = pal.textSecondary;
+        if ("borderColor" in Chart.defaults) {
+            Chart.defaults.borderColor = pal.gridColor;
+        }
+    }
 }
 
 function renderWhoopCycleBar(res) {
@@ -5775,6 +6016,13 @@ function setupWhoopEditionControls() {
             const next = cur === "whoop-dark" ? "sandstone" : "whoop-dark";
             safeLSSet("whoop_theme", next);
             applyWhoopTheme(next);
+            if (dashboardData) {
+                renderChartsOverview();
+                renderKPISparklines(dashboardData.daily_history || []);
+                renderTrainingAnalytics();
+                renderAICoachIntelligence();
+                renderFivePillarsUI();
+            }
         });
     }
 
@@ -5892,7 +6140,9 @@ function renderPhysiologyCommandDeck(res) {
         const pct = scoreVal !== null ? Math.max(0, Math.min(100, scoreVal)) / 100 : 0;
         const offset = Number((circumference * (1 - pct)).toFixed(2));
         arcEl.setAttribute("stroke-dashoffset", String(offset));
-        const arcHex = rec && rec.zone ? (rec.zone.hex || "#135e42") : "#1a5470";
+        const arcHex = (rec && rec.zone)
+            ? (rec.zone.colorToken ? hexFromColorToken(rec.zone.colorToken) : (rec.zone.hex || hexFromColorToken("--accent-pine")))
+            : hexFromColorToken("--accent-fjord");
         if (arcEl.style) arcEl.style.stroke = arcHex;
     }
     if (badgeEl) {
@@ -6058,6 +6308,7 @@ function renderPhysiologyCommandDeck(res) {
 function buildSleepDebtOfflineSvg(rows14) {
     const rows = Array.isArray(rows14) ? rows14 : [];
     if (rows.length === 0) return buildSvgEmptyChart("Sleep Debt 14 Hari", "Belum ada riwayat tidur");
+    const pal = getThemePalette();
 
     const balances = rows.map(r => {
         const actual = svgSafeNum(r && r.sleepActualMin);
@@ -6080,9 +6331,9 @@ function buildSleepDebtOfflineSvg(rows14) {
     const labels = rows.map(r => formatDateLabel(r && r.calendar_date));
 
     const axes = buildOfflineSeriesAxes(w, h, pad, -maxAbsBal, maxAbsBal, labels, [
-        { label: "Surplus (+m)", color: "#135e42" },
-        { label: "Defisit (-m)", color: "#a61f31" },
-        { label: "Sleep Debt (m)", color: "#1a5470" }
+        { label: "Surplus (+m)", color: pal.pine },
+        { label: "Defisit (-m)", color: pal.oxblood },
+        { label: "Sleep Debt (m)", color: pal.fjord }
     ]);
 
     const bars = rows.map((_, i) => {
@@ -6091,9 +6342,9 @@ function buildSleepDebtOfflineSvg(rows14) {
         const x = svgCoord(pad.left + i * slot + (slot - barW) / 2);
         const bh = svgCoord((Math.abs(bal) / maxAbsBal) * (plotH / 2));
         if (bal >= 0) {
-            return `<rect x="${x}" y="${svgCoord(zeroY - bh)}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="#135e42"/>`;
+            return `<rect x="${x}" y="${svgCoord(zeroY - bh)}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${pal.pine}"/>`;
         }
-        return `<rect x="${x}" y="${zeroY}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="#a61f31"/>`;
+        return `<rect x="${x}" y="${zeroY}" width="${svgCoord(barW)}" height="${bh}" rx="2" fill="${pal.oxblood}"/>`;
     }).join("");
 
     const debtPts = debts.map((d, i) => {
@@ -6103,11 +6354,11 @@ function buildSleepDebtOfflineSvg(rows14) {
     });
 
     return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sleep Debt 14 Hari">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
-        <line x1="${pad.left}" y1="${zeroY}" x2="${pad.left + plotW}" y2="${zeroY}" stroke="rgba(25,33,28,0.22)" stroke-width="1"/>
+        <line x1="${pad.left}" y1="${zeroY}" x2="${pad.left + plotW}" y2="${zeroY}" stroke="${pal.zeroLineColor}" stroke-width="1"/>
         ${bars}
-        ${debtPts.length >= 2 ? `<polyline points="${debtPts.join(" ")}" fill="none" stroke="#1a5470" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${debtPts.length >= 2 ? `<polyline points="${debtPts.join(" ")}" fill="none" stroke="${pal.fjord}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
     </svg>`;
 }
 
@@ -6145,12 +6396,16 @@ function renderSleepCoachingPanel(res) {
     }
     hideChartOfflineFallback(canvas);
 
+    const pal = getThemePalette();
     const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : canvas;
     const labels = rows14.map(r => formatDateLabel(r.calendar_date));
     const balanceData = rows14.map(r => (r.sleepActualMin !== null && r.sleepActualMin !== undefined)
         ? Math.round(r.sleepActualMin - 450)
         : null);
-    const barColors = balanceData.map(v => v === null ? "rgba(25,33,28,0.08)" : (v >= 0 ? "rgba(19, 94, 66, 0.78)" : "rgba(166, 31, 49, 0.78)"));
+    const neutralBar = pal.isDark ? "rgba(235, 241, 245, 0.08)" : "rgba(25,33,28,0.08)";
+    const posBar = pal.isDark ? "rgba(34, 211, 124, 0.78)" : "rgba(19, 94, 66, 0.78)";
+    const negBar = pal.isDark ? "rgba(255, 107, 124, 0.78)" : "rgba(166, 31, 49, 0.78)";
+    const barColors = balanceData.map(v => v === null ? neutralBar : (v >= 0 ? posBar : negBar));
     const debtData = rows14.map(r => r.sleepDebtMin !== null && r.sleepDebtMin !== undefined ? Math.round(r.sleepDebtMin) : 0);
 
     const compact = isCompactViewport();
@@ -6174,8 +6429,8 @@ function renderSleepCoachingPanel(res) {
                     label: "Akumulasi Sleep Debt (mnt)",
                     data: debtData,
                     type: "line",
-                    borderColor: "#1a5470",
-                    backgroundColor: "rgba(26, 84, 112, 0.12)",
+                    borderColor: pal.fjord,
+                    backgroundColor: pal.fjordFill,
                     borderWidth: 2.2,
                     tension: 0.3,
                     pointRadius: 2.5,
@@ -6190,25 +6445,27 @@ function renderSleepCoachingPanel(res) {
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             plugins: {
-                legend: { position: "top", labels: { boxWidth: compact ? 10 : 12, font: { size: compact ? 10 : 11 } } },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                legend: { position: "top", labels: { boxWidth: compact ? 10 : 12, font: { size: compact ? 10 : 11 }, color: pal.textSecondary } },
+                tooltip: { ...pal.tooltip }
             },
             scales: {
                 x: {
                     grid: { display: false },
-                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                    ticks: compact
+                        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+                        : { color: pal.textSecondary }
                 },
                 y: {
                     position: "left",
-                    title: { display: !veryNarrow, text: "Surplus / Defisit (mnt)", color: "#435048" },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
-                    grid: { color: "rgba(25, 33, 28, 0.08)" }
+                    title: { display: !veryNarrow, text: "Surplus / Defisit (mnt)", color: pal.textSecondary },
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
+                    grid: { color: pal.gridColor }
                 },
                 y1: {
                     position: "right",
                     min: 0,
-                    title: { display: !veryNarrow, text: "Sleep Debt (mnt)", color: "#1a5470" },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
+                    title: { display: !veryNarrow, text: "Sleep Debt (mnt)", color: pal.fjord },
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
                     grid: { drawOnChartArea: false }
                 }
             }
@@ -6312,6 +6569,7 @@ function renderHealthMonitorSection(res) {
 }
 
 function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
+    const pal = getThemePalette();
     if (mode === "quadrant") {
         const pts = Array.isArray(pairs) ? pairs : [];
         if (pts.length === 0) return buildSvgEmptyChart("Kuadran Strain vs Recovery Esok", "Belum ada pasangan hari berurutan");
@@ -6321,8 +6579,8 @@ function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
 
         const grid = [0, 50, 100].map(v => {
             const y = svgCoord(pad.top + plotH - (v / 100) * plotH);
-            return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="rgba(25,33,28,0.08)" stroke-width="1"/>
-                    <text x="${pad.left - 6}" y="${svgCoord(y + 3)}" text-anchor="end" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">${v}%</text>`;
+            return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="${pal.gridColor}" stroke-width="1"/>
+                    <text x="${pad.left - 6}" y="${svgCoord(y + 3)}" text-anchor="end" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">${v}%</text>`;
         }).join("");
 
         const circles = pts.map(p => {
@@ -6331,18 +6589,18 @@ function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
             if (strainVal === null || recVal === null) return "";
             const cx = svgCoord(pad.left + (Math.min(21, Math.max(0, strainVal)) / 21) * plotW);
             const cy = svgCoord(pad.top + plotH - (Math.min(100, Math.max(0, recVal)) / 100) * plotH);
-            const col = recVal >= 67 ? "#135e42" : (recVal >= 34 ? "#854b07" : "#a61f31");
-            return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"/>`;
+            const col = recVal >= 67 ? pal.pine : (recVal >= 34 ? pal.ochre : pal.oxblood);
+            return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" fill-opacity="0.88" stroke="${pal.pointBorderColor}" stroke-width="1"/>`;
         }).join("");
 
         return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kuadran Strain vs Recovery">
-            <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
-            <text x="${pad.left}" y="14" fill="#435048" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">Day Strain(t) [0-21] vs Recovery(t+1) [0-100%]</text>
+            <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
+            <text x="${pad.left}" y="14" fill="${pal.textSecondary}" font-size="10" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">Day Strain(t) [0-21] vs Recovery(t+1) [0-100%]</text>
             ${grid}
             ${circles}
-            <text x="${pad.left}" y="${h - 8}" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">0</text>
-            <text x="${svgCoord(pad.left + plotW / 2)}" y="${h - 8}" text-anchor="middle" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">10.5</text>
-            <text x="${pad.left + plotW}" y="${h - 8}" text-anchor="end" fill="#5c6961" font-size="9.5" font-family="JetBrains Mono, monospace">21</text>
+            <text x="${pad.left}" y="${h - 8}" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">0</text>
+            <text x="${svgCoord(pad.left + plotW / 2)}" y="${h - 8}" text-anchor="middle" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">10.5</text>
+            <text x="${pad.left + plotW}" y="${h - 8}" text-anchor="end" fill="${pal.textMuted}" font-size="9.5" font-family="JetBrains Mono, monospace">21</text>
         </svg>`;
     }
 
@@ -6356,8 +6614,8 @@ function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
     const labels = safeRows.map(r => formatDateLabel(r && r.calendar_date));
 
     const axes = buildOfflineSeriesAxes(w, h, pad, 0, 100, labels, [
-        { label: "Day Strain (0-21)", color: "#9e3b18" },
-        { label: "Recovery (%)", color: "#135e42" }
+        { label: "Day Strain (0-21)", color: pal.terracotta },
+        { label: "Recovery (%)", color: pal.pine }
     ]);
 
     const bars = safeRows.map((r, i) => {
@@ -6366,7 +6624,7 @@ function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
         const normH = svgCoord((Math.min(21, Math.max(0, st)) / 21) * plotH);
         const x = svgCoord(pad.left + i * slot + (slot - barW) / 2);
         const y = svgCoord(pad.top + plotH - normH);
-        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${normH}" rx="2" fill="rgba(158,59,24,0.68)"/>`;
+        return `<rect x="${x}" y="${y}" width="${svgCoord(barW)}" height="${normH}" rx="2" fill="${pal.terracottaSoft}"/>`;
     }).join("");
 
     const recPts = [];
@@ -6379,10 +6637,10 @@ function buildStrainRecoveryOfflineSvg(rows, pairs, mode) {
     });
 
     return `<svg class="offline-svg-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tren Strain dan Recovery">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="#faf7f1"/>
+        <rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="${pal.bgElevated}"/>
         ${axes}
         ${bars}
-        ${recPts.length >= 2 ? `<polyline points="${recPts.join(" ")}" fill="none" stroke="#135e42" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${recPts.length >= 2 ? `<polyline points="${recPts.join(" ")}" fill="none" stroke="${pal.pine}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
     </svg>`;
 }
 
@@ -6449,23 +6707,29 @@ function renderStrainRecoverySection(res) {
             : "Memisahkan activity stress dari stres fisiologis pasif";
     }
 
+    const pal = getThemePalette();
+
     if (sm && sm.mode === "segmented" && Array.isArray(sm.segments)) {
         if (smRatioEl) {
             smRatioEl.textContent = `Stres Pasif Tinggi: ${sm.passiveHighRatioPct}% (${sm.categoryLabel})`;
             setPillTone(smRatioEl, toneClassFromToken(sm.colorToken));
         }
         if (smBarEl) {
-            smBarEl.innerHTML = sm.segments.map(seg =>
-                `<div class="stress-seg" style="width: ${Math.max(0, seg.pctTotal)}%; background: ${escapeHtml(seg.hex)};" title="${escapeHtml(seg.label)}: ${seg.minutes} mnt (${seg.pctTotal}%)"></div>`
-            ).join("");
+            smBarEl.innerHTML = sm.segments.map(seg => {
+                const segHex = seg.colorToken ? hexFromColorToken(seg.colorToken) : seg.hex;
+                return `<div class="stress-seg" style="width: ${Math.max(0, seg.pctTotal)}%; background: ${escapeHtml(segHex)};" title="${escapeHtml(seg.label)}: ${seg.minutes} mnt (${seg.pctTotal}%)"></div>`;
+            }).join("");
         }
         if (smLegendEl) {
-            smLegendEl.innerHTML = sm.segments.map(seg => `
+            smLegendEl.innerHTML = sm.segments.map(seg => {
+                const segHex = seg.colorToken ? hexFromColorToken(seg.colorToken) : seg.hex;
+                return `
                 <div class="stress-legend-item">
-                    <span class="stress-legend-dot" style="background: ${escapeHtml(seg.hex)};"></span>
+                    <span class="stress-legend-dot" style="background: ${escapeHtml(segHex)};"></span>
                     <span>${escapeHtml(seg.label)}: ${seg.minutes}m (${seg.pctTotal}%)</span>
                 </div>
-            `).join("");
+            `;
+            }).join("");
         }
     } else if (sm) {
         const avgS = sm.avgStress !== null && sm.avgStress !== undefined ? Math.round(sm.avgStress) : null;
@@ -6481,9 +6745,9 @@ function renderStrainRecoverySection(res) {
         }
         if (smLegendEl) {
             smLegendEl.innerHTML = `
-                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: #135e42;"></span><span>Rest (&lt;25)</span></div>
-                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: #854b07;"></span><span>Moderat (25–50)</span></div>
-                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: #a61f31;"></span><span>Tinggi (&gt;50)</span></div>
+                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: ${pal.pine};"></span><span>Rest (&lt;25)</span></div>
+                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: ${pal.ochre};"></span><span>Moderat (25–50)</span></div>
+                <div class="stress-legend-item"><span class="stress-legend-dot" style="background: ${pal.oxblood};"></span><span>Tinggi (&gt;50)</span></div>
                 <div class="stress-legend-item"><span>Avg: ${avgS ?? "--"} • Max: ${maxS ?? "--"}</span></div>
             `;
         }
@@ -6512,7 +6776,7 @@ function renderStrainRecoverySection(res) {
             strainDate: p.strainDate,
             recoveryDate: p.recoveryDate
         }));
-        const ptColors = scatterPts.map(p => p.y >= 67 ? "#135e42" : (p.y >= 34 ? "#854b07" : "#a61f31"));
+        const ptColors = scatterPts.map(p => p.y >= 67 ? pal.pine : (p.y >= 34 ? pal.ochre : pal.oxblood));
 
         strainRecoveryChart = new Chart(ctx, {
             type: "scatter",
@@ -6521,7 +6785,7 @@ function renderStrainRecoverySection(res) {
                     label: "Day Strain(t) vs Next-Day Recovery(t+1)",
                     data: scatterPts,
                     backgroundColor: ptColors,
-                    borderColor: "#ffffff",
+                    borderColor: pal.pointBorderColor,
                     borderWidth: 1.5,
                     pointRadius: 6,
                     pointHoverRadius: 8
@@ -6531,9 +6795,9 @@ function renderStrainRecoverySection(res) {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: "top", labels: { boxWidth: 10, font: { size: compact ? 10 : 11 } } },
+                    legend: { position: "top", labels: { boxWidth: 10, font: { size: compact ? 10 : 11 }, color: pal.textSecondary } },
                     tooltip: {
-                        ...CHART_TOOLTIP_STYLE,
+                        ...pal.tooltip,
                         callbacks: {
                             label: (c) => {
                                 const raw = c.raw || {};
@@ -6549,18 +6813,20 @@ function renderStrainRecoverySection(res) {
                         title: {
                             display: true,
                             text: veryNarrow ? "Strain (0–21)" : "Day Strain (0–21)",
-                            color: "#435048",
+                            color: pal.textSecondary,
                             ...(compact ? { font: { size: 10 } } : {})
                         },
-                        ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } } } : {}),
-                        grid: { color: "rgba(25, 33, 28, 0.08)" }
+                        ticks: compact
+                            ? { maxTicksLimit: 6, maxRotation: 0, font: { size: 10 }, color: pal.textSecondary }
+                            : { color: pal.textSecondary },
+                        grid: { color: pal.gridColor }
                     },
                     y: {
                         min: 0,
                         max: 100,
-                        title: { display: !veryNarrow, text: "Next-Day Recovery (%)", color: "#435048" },
-                        ...(compact ? { ticks: { font: { size: 10 } } } : {}),
-                        grid: { color: "rgba(25, 33, 28, 0.08)" }
+                        title: { display: !veryNarrow, text: "Next-Day Recovery (%)", color: pal.textSecondary },
+                        ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
+                        grid: { color: pal.gridColor }
                     }
                 }
             }
@@ -6582,8 +6848,8 @@ function renderStrainRecoverySection(res) {
                 {
                     label: "Day Strain (0–21)",
                     data: strainData,
-                    backgroundColor: "rgba(158, 59, 24, 0.72)",
-                    hoverBackgroundColor: "#9e3b18",
+                    backgroundColor: pal.terracottaSoft,
+                    hoverBackgroundColor: pal.terracotta,
                     borderRadius: 4,
                     yAxisID: "y",
                     order: 3
@@ -6592,7 +6858,7 @@ function renderStrainRecoverySection(res) {
                     label: "Optimal Max",
                     data: optMaxData,
                     type: "line",
-                    borderColor: "rgba(19, 94, 66, 0.45)",
+                    borderColor: pal.pineMid,
                     borderDash: [4, 4],
                     borderWidth: 1.5,
                     pointRadius: 0,
@@ -6604,8 +6870,8 @@ function renderStrainRecoverySection(res) {
                     label: "Optimal Min",
                     data: optMinData,
                     type: "line",
-                    borderColor: "rgba(19, 94, 66, 0.45)",
-                    backgroundColor: "rgba(19, 94, 66, 0.12)",
+                    borderColor: pal.pineMid,
+                    backgroundColor: pal.pineFill,
                     borderDash: [4, 4],
                     borderWidth: 1.5,
                     pointRadius: 0,
@@ -6617,8 +6883,8 @@ function renderStrainRecoverySection(res) {
                     label: "Recovery (%)",
                     data: recoveryData,
                     type: "line",
-                    borderColor: "#135e42",
-                    backgroundColor: "#135e42",
+                    borderColor: pal.pine,
+                    backgroundColor: pal.pine,
                     borderWidth: 2.4,
                     tension: 0.3,
                     pointRadius: 3,
@@ -6633,28 +6899,30 @@ function renderStrainRecoverySection(res) {
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             plugins: {
-                legend: { position: "top", labels: { boxWidth: compact ? 10 : 11, font: { size: compact ? 10 : 11 } } },
-                tooltip: { ...CHART_TOOLTIP_STYLE }
+                legend: { position: "top", labels: { boxWidth: compact ? 10 : 11, font: { size: compact ? 10 : 11 }, color: pal.textSecondary } },
+                tooltip: { ...pal.tooltip }
             },
             scales: {
                 x: {
                     grid: { display: false },
-                    ...(compact ? { ticks: { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 } } } : {})
+                    ticks: compact
+                        ? { maxTicksLimit: 6, maxRotation: 0, autoSkip: true, font: { size: 10 }, color: pal.textSecondary }
+                        : { color: pal.textSecondary }
                 },
                 y: {
                     min: 0,
                     max: 21,
                     position: "left",
-                    title: { display: !veryNarrow, text: "Day Strain (0–21)", color: "#9e3b18" },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
-                    grid: { color: "rgba(25, 33, 28, 0.08)" }
+                    title: { display: !veryNarrow, text: "Day Strain (0–21)", color: pal.terracotta },
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
+                    grid: { color: pal.gridColor }
                 },
                 y1: {
                     min: 0,
                     max: 100,
                     position: "right",
-                    title: { display: !veryNarrow, text: "Recovery (%)", color: "#135e42" },
-                    ...(compact ? { ticks: { font: { size: 10 } } } : {}),
+                    title: { display: !veryNarrow, text: "Recovery (%)", color: pal.pine },
+                    ticks: compact ? { font: { size: 10 }, color: pal.textSecondary } : { color: pal.textSecondary },
                     grid: { drawOnChartArea: false }
                 }
             }
@@ -6993,7 +7261,10 @@ function setupFivePillarControls() {
             }
             journalFormDirty = false;
             if (dashboardData) {
-                latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, res.store, { rangeDays: currentRange });
+                latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, res.store, {
+                    rangeDays: currentRange,
+                    recoveryMode: selectedRecoveryModel
+                });
             }
             syncJournalFormControlsFromEntry(dt, res.entry);
             renderDailyJournalSection(latestAnalyticsResult);
@@ -7024,7 +7295,10 @@ function setupFivePillarControls() {
                 const nextStore = GarminAnalyticsEngine.deleteJournalEntry(dt);
                 journalFormDirty = false;
                 if (dashboardData) {
-                    latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, nextStore, { rangeDays: currentRange });
+                    latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, nextStore, {
+                        rangeDays: currentRange,
+                        recoveryMode: selectedRecoveryModel
+                    });
                 }
                 const currentDt = dateInput ? dateInput.value : dt;
                 syncJournalFormControlsFromEntry(currentDt, (nextStore.entries && nextStore.entries[currentDt]) || null);
@@ -7089,7 +7363,10 @@ function setupFivePillarControls() {
                 }
                 journalFormDirty = false;
                 if (dashboardData) {
-                    latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, res.store, { rangeDays: currentRange });
+                    latestAnalyticsResult = GarminAnalyticsEngine.analyzeAll(dashboardData, res.store, {
+                        rangeDays: currentRange,
+                        recoveryMode: selectedRecoveryModel
+                    });
                 }
                 const currentDt = dateInput ? dateInput.value : "";
                 if (currentDt && res.store && res.store.entries) {
