@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-22T08:00:58.910258",
+  "generated_at": "2026-12-22T09:00:49.907467",
   "latest_sync": {
-    "id": 1149,
-    "sync_timestamp": "2026-12-22 01:00:56",
+    "id": 1150,
+    "sync_timestamp": "2026-12-22 02:00:48",
     "device_hostname": "Iza",
     "status": "SUCCESS",
     "days_synced": 30,
     "activities_synced": 100,
-    "details": "Comprehensive sync completed in 53.0s from Iza"
+    "details": "Comprehensive sync completed in 45.5s from Iza"
   },
   "performance_metrics": {
     "calendar_date": "2026-12-22",
@@ -21,7 +21,7 @@
     "vo2_max_run": 48.0,
     "vo2_max_cycling": null,
     "raw_json": "{\"fitness_age\": {\"chronologicalAge\": 26, \"fitnessAge\": 19.429789149239998, \"achievableFitnessAge\": 18.0, \"previousFitnessAge\": 19.25559467838122, \"components\": {\"vigorousDaysAvg\": {\"value\": 0.1, \"targetValue\": 3, \"potentialAge\": 18.0, \"priority\": 2, \"stale\": false, \"numOfWeeksForIm\": 6}, \"rhr\": {\"value\": 55, \"stale\": false}, \"vigorousMinutesAvg\": {\"value\": 2.8, \"targetValue\": 75, \"potentialAge\": 18.0, \"priority\": 1, \"stale\": false, \"numOfWeeksForIm\": 6}, \"bmi\": {\"value\": 20.1, \"stale\": false, \"lastMeasurementDate\": \"2026-07-14\"}}, \"lastUpdated\": \"2026-12-22T00:00:00.0\"}, \"race_predictions\": {\"userId\": 139896212, \"fromCalendarDate\": null, \"toCalendarDate\": null, \"calendarDate\": \"2026-12-22\", \"time5K\": 1589, \"time10K\": 3476, \"timeHalfMarathon\": 8014, \"timeMarathon\": 18256}}",
-    "updated_at": "2026-12-22 01:00:55",
+    "updated_at": "2026-12-22 02:00:47",
     "details": {
       "fitness_age": {
         "chronologicalAge": 26,
@@ -80,7 +80,7 @@
       "activity_name": null,
       "pr_date": "2026-06-01T17:00:00.0",
       "raw_json": "{\"id\": 2801736318, \"typeId\": 12, \"status\": \"ACCEPTED\", \"activityId\": 0, \"activityName\": null, \"activityType\": null, \"activityStartDateTimeInGMT\": null, \"actStartDateTimeInGMTFormatted\": null, \"activityStartDateTimeLocal\": null, \"activityStartDateTimeLocalFormatted\": null, \"value\": 20701.0, \"prStartTimeGmt\": 1780333200000, \"prStartTimeGmtFormatted\": \"2026-06-01T17:00:00.0\", \"prStartTimeLocal\": 1780358400000, \"prStartTimeLocalFormatted\": \"2026-06-02T00:00:00.0\", \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2801736319,
@@ -92,7 +92,7 @@
       "activity_name": null,
       "pr_date": "2026-05-16T17:00:00.0",
       "raw_json": "{\"id\": 2801736319, \"typeId\": 13, \"status\": \"ACCEPTED\", \"activityId\": 0, \"activityName\": null, \"activityType\": null, \"activityStartDateTimeInGMT\": null, \"actStartDateTimeInGMTFormatted\": null, \"activityStartDateTimeLocal\": null, \"activityStartDateTimeLocalFormatted\": null, \"value\": 45538.0, \"prStartTimeGmt\": 1778950800000, \"prStartTimeGmtFormatted\": \"2026-05-16T17:00:00.0\", \"prStartTimeLocal\": 1778976000000, \"prStartTimeLocalFormatted\": \"2026-05-17T00:00:00.0\", \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2801736320,
@@ -104,7 +104,7 @@
       "activity_name": null,
       "pr_date": "2026-07-30T17:00:00.0",
       "raw_json": "{\"id\": 2801736320, \"typeId\": 14, \"status\": \"ACCEPTED\", \"activityId\": 0, \"activityName\": null, \"activityType\": null, \"activityStartDateTimeInGMT\": null, \"actStartDateTimeInGMTFormatted\": null, \"activityStartDateTimeLocal\": null, \"activityStartDateTimeLocalFormatted\": null, \"value\": 141929.0, \"prStartTimeGmt\": 1785430800000, \"prStartTimeGmtFormatted\": \"2026-07-30T17:00:00.0\", \"prStartTimeLocal\": 1785456000000, \"prStartTimeLocalFormatted\": \"2026-07-31T00:00:00.0\", \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2801736878,
@@ -116,7 +116,7 @@
       "activity_name": null,
       "pr_date": "2026-12-21T17:00:00.0",
       "raw_json": "{\"id\": 2801736878, \"typeId\": 16, \"status\": \"ACCEPTED\", \"activityId\": 0, \"activityName\": null, \"activityType\": null, \"activityStartDateTimeInGMT\": null, \"actStartDateTimeInGMTFormatted\": null, \"activityStartDateTimeLocal\": null, \"activityStartDateTimeLocalFormatted\": null, \"value\": 0.0, \"prStartTimeGmt\": 1797872400000, \"prStartTimeGmtFormatted\": \"2026-12-21T17:00:00.0\", \"prStartTimeLocal\": 1797897600000, \"prStartTimeLocalFormatted\": \"2026-12-22T00:00:00.0\", \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2805437344,
@@ -128,7 +128,7 @@
       "activity_name": null,
       "pr_date": "2026-01-02T17:00:00.0",
       "raw_json": "{\"id\": 2805437344, \"typeId\": 15, \"status\": \"ACCEPTED\", \"activityId\": 0, \"activityName\": null, \"activityType\": null, \"activityStartDateTimeInGMT\": null, \"actStartDateTimeInGMTFormatted\": null, \"activityStartDateTimeLocal\": null, \"activityStartDateTimeLocalFormatted\": null, \"value\": 5.0, \"prStartTimeGmt\": 1767373200000, \"prStartTimeGmtFormatted\": \"2026-01-02T17:00:00.0\", \"prStartTimeLocal\": 1767398400000, \"prStartTimeLocalFormatted\": \"2026-01-03T00:00:00.0\", \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2841557005,
@@ -140,7 +140,7 @@
       "activity_name": "Tangerang Cycling",
       "pr_date": "2026-01-28T17:13:29.0",
       "raw_json": "{\"id\": 2841557005, \"typeId\": 9, \"status\": \"ACCEPTED\", \"activityId\": 21689009364, \"activityName\": \"Tangerang Cycling\", \"activityType\": \"cycling\", \"activityStartDateTimeInGMT\": 1769595209000, \"actStartDateTimeInGMTFormatted\": \"2026-01-28T10:13:29.0\", \"activityStartDateTimeLocal\": 1769620409000, \"activityStartDateTimeLocalFormatted\": \"2026-01-28T17:13:29.0\", \"value\": 39.0, \"prStartTimeGmt\": 1769595209000, \"prStartTimeGmtFormatted\": \"2026-01-28T10:13:29.0\", \"prStartTimeLocal\": null, \"prStartTimeLocalFormatted\": null, \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "id": 2850249952,
@@ -152,7 +152,7 @@
       "activity_name": "Tangerang Cycling",
       "pr_date": "2026-02-10T16:33:39.0",
       "raw_json": "{\"id\": 2850249952, \"typeId\": 8, \"status\": \"ACCEPTED\", \"activityId\": 21822269921, \"activityName\": \"Tangerang Cycling\", \"activityType\": \"cycling\", \"activityStartDateTimeInGMT\": 1770716019000, \"actStartDateTimeInGMTFormatted\": \"2026-02-10T09:33:39.0\", \"activityStartDateTimeLocal\": 1770741219000, \"activityStartDateTimeLocalFormatted\": \"2026-02-10T16:33:39.0\", \"value\": 7210.27001953125, \"prStartTimeGmt\": 1770716019000, \"prStartTimeGmtFormatted\": \"2026-02-10T09:33:39.0\", \"prStartTimeLocal\": null, \"prStartTimeLocalFormatted\": null, \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:44"
     },
     {
       "id": 2985426859,
@@ -164,7 +164,7 @@
       "activity_name": "Tangerang Running",
       "pr_date": "2026-07-24T17:20:46.0",
       "raw_json": "{\"id\": 2985426859, \"typeId\": 1, \"status\": \"ACCEPTED\", \"activityId\": 23713356369, \"activityName\": \"Tangerang Running\", \"activityType\": \"running\", \"activityStartDateTimeInGMT\": 1784888446000, \"actStartDateTimeInGMTFormatted\": \"2026-07-24T10:20:46.0\", \"activityStartDateTimeLocal\": 1784913646000, \"activityStartDateTimeLocalFormatted\": \"2026-07-24T17:20:46.0\", \"value\": 440.2879943847656, \"prStartTimeGmt\": 1784888447000, \"prStartTimeGmtFormatted\": \"2026-07-24T10:20:47.0\", \"prStartTimeLocal\": null, \"prStartTimeLocalFormatted\": null, \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:44"
     },
     {
       "id": 2985426860,
@@ -176,7 +176,7 @@
       "activity_name": "Tangerang Running",
       "pr_date": "2026-07-24T17:20:46.0",
       "raw_json": "{\"id\": 2985426860, \"typeId\": 2, \"status\": \"ACCEPTED\", \"activityId\": 23713356369, \"activityName\": \"Tangerang Running\", \"activityType\": \"running\", \"activityStartDateTimeInGMT\": 1784888446000, \"actStartDateTimeInGMTFormatted\": \"2026-07-24T10:20:46.0\", \"activityStartDateTimeLocal\": 1784913646000, \"activityStartDateTimeLocalFormatted\": \"2026-07-24T17:20:46.0\", \"value\": 749.1079711914062, \"prStartTimeGmt\": 1784888447000, \"prStartTimeGmtFormatted\": \"2026-07-24T10:20:47.0\", \"prStartTimeLocal\": null, \"prStartTimeLocalFormatted\": null, \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:44"
     },
     {
       "id": 2997270044,
@@ -188,7 +188,7 @@
       "activity_name": "Tangerang Running",
       "pr_date": "2026-08-07T17:13:32.0",
       "raw_json": "{\"id\": 2997270044, \"typeId\": 7, \"status\": \"ACCEPTED\", \"activityId\": 23885473420, \"activityName\": \"Tangerang Running\", \"activityType\": \"running\", \"activityStartDateTimeInGMT\": 1786097612000, \"actStartDateTimeInGMTFormatted\": \"2026-08-07T10:13:32.0\", \"activityStartDateTimeLocal\": 1786122812000, \"activityStartDateTimeLocalFormatted\": \"2026-08-07T17:13:32.0\", \"value\": 4327.91015625, \"prStartTimeGmt\": 1786097612000, \"prStartTimeGmtFormatted\": \"2026-08-07T10:13:32.0\", \"prStartTimeLocal\": null, \"prStartTimeLocalFormatted\": null, \"prTypeLabelKey\": null, \"poolLengthUnit\": null}",
-      "updated_at": "2026-12-22 01:00:52"
+      "updated_at": "2026-12-22 02:00:44"
     }
   ],
   "badges": [
@@ -202,7 +202,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 131, \"badgeKey\": \"fitness_improve_vo2max\", \"badgeName\": \"Well-Oilded Machine\", \"badgeUuid\": null, \"badgeCategoryId\": 6, \"badgeDifficultyId\": 2, \"badgePoints\": 2, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-07-24T00:00:00.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-07-24T10:39:52.855\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 1175,
@@ -214,7 +214,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1175, \"badgeKey\": \"strength_25_times\", \"badgeName\": \"Super Strength 3\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 2, \"badgePoints\": 2, \"badgeTypeIds\": [4], \"badgeSeriesId\": 57, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-06-22T11:04:51.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 25.0, \"badgeTargetValue\": 25.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-05T10:47:27.311\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 134,
@@ -226,7 +226,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 134, \"badgeKey\": \"steps_20000_1day\", \"badgeName\": \"Stepping Up 20K\", \"badgeUuid\": null, \"badgeCategoryId\": 5, \"badgeDifficultyId\": 2, \"badgePoints\": 2, \"badgeTypeIds\": [1], \"badgeSeriesId\": 22, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-06-02T16:59:59.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 4, \"badgeAssocType\": \"date\", \"badgeAssocDataId\": \"2026-06-02\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-06-02T17:23:50.829\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 133,
@@ -238,7 +238,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 133, \"badgeKey\": \"steps_15000_1day\", \"badgeName\": \"Stepping Up 15K\", \"badgeUuid\": null, \"badgeCategoryId\": 5, \"badgeDifficultyId\": 2, \"badgePoints\": 2, \"badgeTypeIds\": [1], \"badgeSeriesId\": 22, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-04-02T16:59:59.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 4, \"badgeAssocType\": \"date\", \"badgeAssocDataId\": \"2026-04-02\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-04-02T18:52:02.898\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 1172,
@@ -250,7 +250,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1172, \"badgeKey\": \"walk_10_times\", \"badgeName\": \"Walk the Walk 2\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": 58, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-12-12T10:06:12.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 10.0, \"badgeTargetValue\": 10.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-26T09:57:41.721\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 1822,
@@ -262,7 +262,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1822, \"badgeKey\": \"sleep_30_days\", \"badgeName\": \"Sleep Savant\", \"badgeUuid\": \"E01402D037084967955D4A008FA98CB8\", \"badgeCategoryId\": 7, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [3, 4], \"badgeSeriesId\": null, \"badgeStartDate\": \"2023-09-01T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-12-04T21:53:13.896\", \"badgeEarnedNumber\": 11, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": 250, \"badgeIsViewed\": true, \"badgeProgressValue\": 30.0, \"badgeTargetValue\": 30.0, \"badgeUnitId\": 4, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-11-05T22:37:27.558\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 1137,
@@ -274,7 +274,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1137, \"badgeKey\": \"walk_5_times\", \"badgeName\": \"walk the walk\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": 58, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-06-29T10:18:10.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 5.0, \"badgeTargetValue\": 5.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-26T09:57:41.715\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 2897,
@@ -286,7 +286,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 2897, \"badgeKey\": \"activity_dragon_boat_festival_2026\", \"badgeName\": \"Dragon Boat Festival 2026\", \"badgeUuid\": \"3836A8CEEDC44387B04B6AE61CD663B3\", \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1, 6], \"badgeSeriesId\": null, \"badgeStartDate\": \"2026-06-19T00:00:00.0\", \"badgeEndDate\": \"2026-06-19T23:59:59.0\", \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-06-19T11:16:35.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"23305182367\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-06-19T11:57:04.310\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 2896,
@@ -298,7 +298,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 2896, \"badgeKey\": \"activity_global_wellness_day_2026\", \"badgeName\": \"Global Wellness Day 2026\", \"badgeUuid\": \"325D72127F044ACB8F36684F90D56F26\", \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1, 6], \"badgeSeriesId\": null, \"badgeStartDate\": \"2026-06-13T00:00:00.0\", \"badgeEndDate\": \"2026-06-13T23:59:59.0\", \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-06-13T01:04:02.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"23228831539\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-06-13T02:03:52.102\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:53"
+      "updated_at": "2026-12-22 02:00:45"
     },
     {
       "badge_id": 52,
@@ -310,7 +310,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 52, \"badgeKey\": \"wellness_log_weight\", \"badgeName\": \"Weigh In\", \"badgeUuid\": null, \"badgeCategoryId\": 7, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-05-17T15:24:40.6\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 4, \"badgeAssocType\": \"date\", \"badgeAssocDataId\": \"2026-05-17\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-05-17T15:24:44.445\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 54,
@@ -322,7 +322,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 54, \"badgeKey\": \"fitness_create_workout\", \"badgeName\": \"Let's Get Physical\", \"badgeUuid\": null, \"badgeCategoryId\": 6, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-05-10T01:20:25.945\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-05-10T01:20:25.945\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 2892,
@@ -334,7 +334,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 2892, \"badgeKey\": \"activity_international_worker_day_2026\", \"badgeName\": \"International Workers' Day 2026\", \"badgeUuid\": \"94B3C6CE42784FCC98B60C753119544A\", \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1, 6], \"badgeSeriesId\": null, \"badgeStartDate\": \"2026-05-01T00:00:00.0\", \"badgeEndDate\": \"2026-05-01T23:59:59.0\", \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-05-01T02:01:12.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"22720059879\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-05-01T02:13:32.933\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 51,
@@ -346,7 +346,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 51, \"badgeKey\": \"fitness_create_training_plan\", \"badgeName\": \"Planning Ahead\", \"badgeUuid\": null, \"badgeCategoryId\": 6, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-04-09T01:12:44.78\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-04-09T01:12:44.78\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 1176,
@@ -358,7 +358,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1176, \"badgeKey\": \"strength_10_times\", \"badgeName\": \"Super Strength 2\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": 57, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-02-06T09:41:54.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 10.0, \"badgeTargetValue\": 10.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-05T10:47:27.313\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 116,
@@ -370,7 +370,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 116, \"badgeKey\": \"cycle_1log\", \"badgeName\": \"Saddle Up\", \"badgeUuid\": null, \"badgeCategoryId\": 3, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-01-27T10:38:12.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"21678379250\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-01-27T11:00:52.476\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 3,
@@ -382,7 +382,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 3, \"badgeKey\": \"activity_time_night\", \"badgeName\": \"I Am the Night\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": 2, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-01-24T15:06:23.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"21650849028\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-01-24T15:08:42.673\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 1140,
@@ -394,7 +394,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1140, \"badgeKey\": \"breath_1_times\", \"badgeName\": \"deep breathing\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": null, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-01-24T15:06:23.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 1.0, \"badgeTargetValue\": 1.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-01-24T15:08:42.684\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 4,
@@ -406,7 +406,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 4, \"badgeKey\": \"activity_time_morning\", \"badgeName\": \"Early Riser\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": 2, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2026-01-23T23:25:10.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"21644395813\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2026-01-23T23:39:01.267\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 1139,
@@ -418,7 +418,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 1139, \"badgeKey\": \"strengh_5_times\", \"badgeName\": \"super strength\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": 57, \"badgeStartDate\": \"2020-04-28T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-24T10:17:22.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 5.0, \"badgeTargetValue\": 5.0, \"badgeUnitId\": 3, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-05T10:47:27.308\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 5,
@@ -430,7 +430,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 5, \"badgeKey\": \"activity_1log_more_1day\", \"badgeName\": \"Double Duty\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": 21, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-24T09:34:26.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 4, \"badgeAssocType\": \"date\", \"badgeAssocDataId\": \"2025-12-24\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-24T09:58:48.106\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:54"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 103,
@@ -442,7 +442,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 103, \"badgeKey\": \"steps_3day_goal\", \"badgeName\": \"3-Day Goal Getter\", \"badgeUuid\": null, \"badgeCategoryId\": 5, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [4], \"badgeSeriesId\": 13, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-15T12:43:05.713\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 3.0, \"badgeTargetValue\": 3.0, \"badgeUnitId\": 4, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-09T14:43:38.267\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 141,
@@ -454,7 +454,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 141, \"badgeKey\": \"steps_beat_yesterday\", \"badgeName\": \"Beat Yesterday\", \"badgeUuid\": null, \"badgeCategoryId\": 5, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-14T12:06:44.195\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 4, \"badgeAssocType\": \"date\", \"badgeAssocDataId\": \"2025-12-14\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-14T12:06:44.203\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 139,
@@ -466,7 +466,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 139, \"badgeKey\": \"activity_log_2days\", \"badgeName\": \"Heating Up\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-13T10:23:53.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 5, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": null, \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-13T10:53:44.301\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 73,
@@ -478,7 +478,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 73, \"badgeKey\": \"run_1mile\", \"badgeName\": \"Milestone\", \"badgeUuid\": null, \"badgeCategoryId\": 2, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": 20, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-08T10:32:15.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"21200215962\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-08T10:46:46.711\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 20,
@@ -490,7 +490,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 20, \"badgeKey\": \"activity_1log\", \"badgeName\": \"Getting Started\", \"badgeUuid\": null, \"badgeCategoryId\": 1, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-05T10:43:20.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 1, \"badgeAssocType\": \"activityId\", \"badgeAssocDataId\": \"21174608527\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-05T10:47:27.303\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     },
     {
       "badge_id": 49,
@@ -502,7 +502,7 @@
       "badge_description": null,
       "badge_image_url": null,
       "raw_json": "{\"badgeId\": 49, \"badgeKey\": \"fitness_set_pr\", \"badgeName\": \"Personal World Record\", \"badgeUuid\": null, \"badgeCategoryId\": 6, \"badgeDifficultyId\": 1, \"badgePoints\": 1, \"badgeTypeIds\": [1], \"badgeSeriesId\": null, \"badgeStartDate\": \"2018-04-03T00:00:00.0\", \"badgeEndDate\": null, \"userProfileId\": 139896212, \"fullName\": \"Triswiza Ariatama\", \"displayName\": \"58c59189-a5fc-404c-80aa-b7dec27e3793\", \"badgeEarnedDate\": \"2025-12-02T17:00:00.0\", \"badgeEarnedNumber\": 1, \"premium\": false, \"reprocessable\": false, \"badgeLimitCount\": null, \"badgeIsViewed\": true, \"badgeProgressValue\": 0.0, \"badgeTargetValue\": null, \"badgeUnitId\": null, \"badgeAssocTypeId\": 6, \"badgeAssocType\": \"none\", \"badgeAssocDataId\": \"2025-12-03\", \"badgeAssocDataName\": null, \"earnedByMe\": true, \"currentPlayerType\": null, \"userJoined\": null, \"badgeChallengeStatusId\": null, \"badgePromotionCodeTypeList\": [null], \"promotionCodeStatus\": null, \"createDate\": \"2025-12-03T14:33:39.427\", \"relatedBadges\": null}",
-      "updated_at": "2026-12-22 01:00:55"
+      "updated_at": "2026-12-22 02:00:46"
     }
   ],
   "daily_history": [
