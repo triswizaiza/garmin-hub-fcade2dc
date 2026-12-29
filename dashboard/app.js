@@ -668,16 +668,22 @@ function switchToTab(tabId) {
     const tabContents = document.querySelectorAll(".tab-content");
     if (!tabButtons || !tabContents) return;
 
-    tabButtons.forEach(b => b.classList.remove("active"));
-    tabContents.forEach(c => c.classList.remove("active"));
+    tabButtons.forEach(b => {
+        if (b.classList) b.classList.remove("active");
+        if (typeof b.removeAttribute === "function") b.removeAttribute("aria-current");
+    });
+    tabContents.forEach(c => {
+        if (c.classList) c.classList.remove("active");
+    });
 
     tabButtons.forEach(b => {
         if (b.dataset && b.dataset.tab === tabId) {
-            b.classList.add("active");
+            if (b.classList) b.classList.add("active");
+            if (typeof b.setAttribute === "function") b.setAttribute("aria-current", "page");
         }
     });
     const targetContent = document.getElementById(tabId);
-    if (targetContent) {
+    if (targetContent && targetContent.classList) {
         targetContent.classList.add("active");
     }
     if (tabId === "tab-overview") {
@@ -700,10 +706,37 @@ function switchToTab(tabId) {
 
 function setupTabNavigation() {
     const tabButtons = document.querySelectorAll(".tab-btn");
+    const mainTabs = typeof document !== "undefined" ? document.getElementById("mainTabs") : null;
+    let initialMainTabsTop = 70;
+    if (mainTabs && typeof mainTabs.getBoundingClientRect === "function") {
+        const initialScrollY = (typeof window !== "undefined" && typeof window.scrollY === "number") ? window.scrollY : 0;
+        const rectTop = mainTabs.getBoundingClientRect().top;
+        if (Number.isFinite(rectTop)) {
+            initialMainTabsTop = Math.max(40, Math.round(rectTop + initialScrollY));
+        }
+    }
 
     tabButtons.forEach(btn => {
         btn.addEventListener("click", () => {
-            switchToTab(btn.dataset.tab);
+            const targetTab = btn.dataset ? btn.dataset.tab : null;
+            if (targetTab) {
+                switchToTab(targetTab);
+            }
+            if (
+                typeof window !== "undefined" &&
+                typeof window.scrollY === "number" &&
+                typeof window.scrollTo === "function" &&
+                window.scrollY > initialMainTabsTop
+            ) {
+                const isReduced = typeof document !== "undefined" &&
+                    document.documentElement &&
+                    typeof document.documentElement.getAttribute === "function" &&
+                    document.documentElement.getAttribute("data-reduced-motion") === "true";
+                window.scrollTo({
+                    top: 0,
+                    behavior: isReduced ? "auto" : "smooth"
+                });
+            }
         });
     });
 }
@@ -774,6 +807,7 @@ function setupEventListeners() {
     setupOverflowMenu();
     setupRecoveryMethodModal();
     setupCollapsibleDrawers();
+    setupJumpLinks();
     setupCoachTopJournalBtn();
     setupRecoveryFlowModal();
     setupReadinessBaselineModal();
@@ -903,6 +937,7 @@ function showDataLoadNotice(msg) {
     if (banner && msg) {
         banner.textContent = msg;
     }
+    syncOverflowMobileControls();
 }
 
 function getActiveCycleDate() {
@@ -3726,7 +3761,10 @@ function renderPerformanceTab() {
         fageElem.textContent = fageInt !== null ? String(fageInt) : "-";
     }
     const headerFage = document.getElementById("headerFitnessAge");
-    if (headerFage) headerFage.textContent = fageInt !== null ? `Usia Kebugaran ${fageInt} tahun` : "Usia Kebugaran -";
+    if (headerFage) {
+        headerFage.textContent = fageInt !== null ? `Usia Kebugaran ${fageInt} tahun` : "Usia Kebugaran -";
+        syncOverflowMobileControls();
+    }
 
     const vo2Elem = document.getElementById("perfVO2Max");
     if (vo2Elem) {
@@ -6492,6 +6530,7 @@ function applyWhoopTheme(theme) {
             Chart.defaults.borderColor = pal.gridColor;
         }
     }
+    syncOverflowMobileControls();
 }
 
 function renderWhoopCycleBar(res) {
@@ -8108,40 +8147,122 @@ function setupFivePillarControls() {
     }
 }
 
+function syncOverflowMobileControls() {
+    if (typeof document === "undefined") return;
+    const menu = document.getElementById("headerOverflowMenu");
+    if (!menu || typeof menu.querySelector !== "function") return;
+
+    const syncSource = document.getElementById("syncStatusText");
+    const mobileSync = menu.querySelector("[data-mobile-sync-status]");
+    if (mobileSync && syncSource) {
+        mobileSync.textContent = syncSource.textContent || "Disinkronkan (Google Drive)";
+    }
+
+    const deviceEl = document.getElementById("deviceBadge");
+    const fageEl = document.getElementById("headerFitnessAge");
+    const mobileDeviceMeta = menu.querySelector("[data-mobile-device-meta]");
+    if (mobileDeviceMeta) {
+        const parts = [];
+        if (deviceEl && deviceEl.textContent) parts.push(deviceEl.textContent.trim());
+        if (fageEl && fageEl.textContent) parts.push(fageEl.textContent.trim());
+        if (parts.length > 0) {
+            mobileDeviceMeta.textContent = parts.join(" • ");
+        }
+    }
+
+    const mobileThemeLabel = menu.querySelector("[data-mobile-theme-label]");
+    if (mobileThemeLabel) {
+        const isDark = typeof isWhoopDarkTheme === "function"
+            ? isWhoopDarkTheme()
+            : safeLSGet("whoop_theme", "sandstone") === "whoop-dark";
+        mobileThemeLabel.textContent = isDark ? "Ganti Tema: Sandstone Light" : "Ganti Tema: WHOOP Dark";
+    }
+}
+
 function setupOverflowMenu() {
+    if (typeof document === "undefined") return;
     const btn = document.getElementById("headerOverflowBtn");
     const menu = document.getElementById("headerOverflowMenu");
     if (!btn || !menu) return;
+    if (menu.dataset && menu.dataset.overflowBound === "true") {
+        syncOverflowMobileControls();
+        return;
+    }
+    if (menu.dataset) menu.dataset.overflowBound = "true";
 
-    const closeMenu = () => {
+    const closeMenu = (restoreFocus = false) => {
         menu.hidden = true;
-        btn.setAttribute("aria-expanded", "false");
+        if (typeof btn.setAttribute === "function") {
+            btn.setAttribute("aria-expanded", "false");
+        }
+        if (restoreFocus && typeof btn.focus === "function") {
+            btn.focus();
+        }
     };
+
+    syncOverflowMobileControls();
 
     btn.addEventListener("click", (e) => {
         if (e && typeof e.stopPropagation === "function") e.stopPropagation();
         const willOpen = Boolean(menu.hidden);
+        if (willOpen) {
+            syncOverflowMobileControls();
+        }
         menu.hidden = !willOpen;
-        btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (typeof btn.setAttribute === "function") {
+            btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        }
     });
 
-    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-        document.addEventListener("click", (e) => {
-            if (menu.hidden) return;
-            const target = e && e.target;
-            if (target && (menu.contains(target) || btn.contains(target))) return;
-            closeMenu();
-        });
+    const handleOutsideClose = (e) => {
+        if (menu.hidden) return;
+        const target = e && e.target;
+        if (target && ((typeof menu.contains === "function" && menu.contains(target)) || (typeof btn.contains === "function" && btn.contains(target)))) {
+            return;
+        }
+        closeMenu(false);
+    };
+
+    if (typeof document.addEventListener === "function") {
+        document.addEventListener("click", handleOutsideClose);
+        document.addEventListener("pointerdown", handleOutsideClose);
         document.addEventListener("keydown", (e) => {
             if (e && e.key === "Escape" && !menu.hidden) {
-                closeMenu();
+                closeMenu(true);
             }
         });
     }
 
     const exportBtn = document.getElementById("exportSnapshotBtn");
     if (exportBtn) {
-        exportBtn.addEventListener("click", () => closeMenu());
+        exportBtn.addEventListener("click", () => closeMenu(false));
+    }
+
+    const mobileRefreshBtn = typeof menu.querySelector === "function"
+        ? menu.querySelector('[data-mobile-action="refresh"]')
+        : null;
+    if (mobileRefreshBtn) {
+        mobileRefreshBtn.addEventListener("click", () => {
+            closeMenu(false);
+            const refreshBtn = document.getElementById("refreshBtn");
+            if (refreshBtn && typeof refreshBtn.click === "function") {
+                refreshBtn.click();
+            }
+        });
+    }
+
+    const mobileThemeBtn = typeof menu.querySelector === "function"
+        ? menu.querySelector('[data-mobile-action="theme"]')
+        : null;
+    if (mobileThemeBtn) {
+        mobileThemeBtn.addEventListener("click", () => {
+            const themeBtn = document.getElementById("themeToggleBtn");
+            if (themeBtn && typeof themeBtn.click === "function") {
+                themeBtn.click();
+            }
+            syncOverflowMobileControls();
+            closeMenu(false);
+        });
     }
 }
 
@@ -8706,18 +8827,150 @@ function openReadinessBaselineModal(metricKey, dateStr = null) {
     }
 }
 
+function openDrawerForTarget(targetEl) {
+    if (!targetEl) return false;
+    let opened = false;
+    const drawersToOpen = [];
+    const tagName = targetEl.tagName ? String(targetEl.tagName).toLowerCase() : "";
+    if (tagName === "details" && targetEl.classList && targetEl.classList.contains("hub-drawer")) {
+        drawersToOpen.push(targetEl);
+    }
+    if (typeof targetEl.closest === "function") {
+        const parentDrawer = targetEl.closest("details.hub-drawer");
+        if (parentDrawer && !drawersToOpen.includes(parentDrawer)) {
+            drawersToOpen.push(parentDrawer);
+        }
+    }
+    drawersToOpen.forEach(drawer => {
+        if (!drawer.open) {
+            drawer.open = true;
+            if (typeof drawer.setAttribute === "function") {
+                drawer.setAttribute("open", "");
+            }
+            opened = true;
+        }
+        if (drawer.dataset) {
+            drawer.dataset.userToggled = "true";
+        }
+    });
+    if (opened) {
+        resizeChartsSafely([
+            stepsChart,
+            bodyBatteryChart,
+            sleepChart,
+            rhrChart,
+            recoveryCorrelationChart,
+            sleepArchitectureChart,
+            sleepDebtChart,
+            strainRecoveryChart,
+            trainingLoadScatterChart
+        ]);
+    }
+    return opened;
+}
+
+function navigateToJumpTarget(hashStr) {
+    if (typeof document === "undefined" || !hashStr || typeof hashStr !== "string") return false;
+    const cleanId = hashStr.startsWith("#") ? hashStr.slice(1) : hashStr;
+    if (!cleanId) return false;
+    const targetEl = document.getElementById(cleanId);
+    if (!targetEl) return false;
+
+    openDrawerForTarget(targetEl);
+
+    const isReduced = document.documentElement &&
+        typeof document.documentElement.getAttribute === "function" &&
+        document.documentElement.getAttribute("data-reduced-motion") === "true";
+
+    if (typeof targetEl.scrollIntoView === "function") {
+        targetEl.scrollIntoView({ behavior: isReduced ? "auto" : "smooth", block: "start" });
+    }
+    try {
+        if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+            history.replaceState(null, "", `#${cleanId}`);
+        }
+    } catch (e) {}
+    return true;
+}
+
+function setupJumpLinks() {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    const links = document.querySelectorAll('.tab-jump-links a.jump-link-pill[href^="#"]');
+    if (links && typeof links.forEach === "function") {
+        links.forEach(link => {
+            if (link.dataset && link.dataset.jumpBound === "true") return;
+            if (link.dataset) link.dataset.jumpBound = "true";
+            link.addEventListener("click", (e) => {
+                const href = typeof link.getAttribute === "function" ? link.getAttribute("href") : "";
+                if (!href || !href.startsWith("#")) return;
+                const targetId = href.slice(1);
+                if (!document.getElementById(targetId)) return;
+                if (e && typeof e.preventDefault === "function") e.preventDefault();
+                navigateToJumpTarget(href);
+            });
+        });
+    }
+
+    if (typeof window !== "undefined") {
+        if (window.location && window.location.hash) {
+            const initId = window.location.hash.slice(1);
+            const initEl = initId ? document.getElementById(initId) : null;
+            if (initEl) {
+                openDrawerForTarget(initEl);
+            }
+        }
+        if (!window._jumpHashBound && typeof window.addEventListener === "function") {
+            window._jumpHashBound = true;
+            window.addEventListener("hashchange", () => {
+                if (window.location && window.location.hash) {
+                    navigateToJumpTarget(window.location.hash);
+                }
+            });
+        }
+    }
+}
+
 function setupCollapsibleDrawers() {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
     const drawers = document.querySelectorAll('details.hub-drawer[data-drawer="responsive"]');
     if (!drawers || drawers.length === 0) return;
 
-    const isMobileViewport = typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth < 1024;
+    const getIsMobile = () => (
+        typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth < 1024
+    );
+
+    const syncResponsiveDrawers = (forceAll = false) => {
+        const isMobile = getIsMobile();
+        drawers.forEach(d => {
+            if (!forceAll && d.dataset && d.dataset.userToggled === "true") return;
+            if (isMobile) {
+                d.open = false;
+                if (typeof d.removeAttribute === "function") d.removeAttribute("open");
+            } else {
+                d.open = true;
+                if (typeof d.setAttribute === "function") d.setAttribute("open", "");
+            }
+        });
+    };
+
+    syncResponsiveDrawers(true);
+
     drawers.forEach(d => {
-        if (isMobileViewport) {
-            d.removeAttribute("open");
-        } else {
-            d.setAttribute("open", "");
+        if (d.dataset && d.dataset.drawerBound === "true") return;
+        if (d.dataset) d.dataset.drawerBound = "true";
+
+        const summary = typeof d.querySelector === "function" ? d.querySelector("summary") : null;
+        if (summary && typeof summary.addEventListener === "function") {
+            summary.addEventListener("click", () => {
+                if (d.dataset) d.dataset.userToggled = "true";
+            });
+            summary.addEventListener("keydown", (e) => {
+                if (e && (e.key === "Enter" || e.key === " ")) {
+                    if (d.dataset) d.dataset.userToggled = "true";
+                }
+            });
         }
+
         d.addEventListener("toggle", () => {
             if (d.open) {
                 resizeChartsSafely([
@@ -8734,6 +8987,29 @@ function setupCollapsibleDrawers() {
             }
         });
     });
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window._drawerResizeBound) {
+        window._drawerResizeBound = true;
+        let lastMobile = getIsMobile();
+        window.addEventListener("resize", () => {
+            const nextMobile = getIsMobile();
+            if (nextMobile !== lastMobile) {
+                lastMobile = nextMobile;
+                syncResponsiveDrawers(false);
+                resizeChartsSafely([
+                    stepsChart,
+                    bodyBatteryChart,
+                    sleepChart,
+                    rhrChart,
+                    recoveryCorrelationChart,
+                    sleepArchitectureChart,
+                    sleepDebtChart,
+                    strainRecoveryChart,
+                    trainingLoadScatterChart
+                ]);
+            }
+        });
+    }
 }
 
 function setupCoachTopJournalBtn() {

@@ -172,6 +172,8 @@ body {
    Header Section
    ========================================================================== */
 .top-header {
+    position: relative;
+    z-index: 60;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -306,12 +308,55 @@ body {
     top: calc(100% + 6px);
     right: 0;
     min-width: 170px;
+    max-width: calc(100vw - 24px);
     background: var(--bg-elevated);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-md);
     padding: 6px;
-    z-index: 80;
+    z-index: 90;
+}
+
+.header-overflow-menu[hidden] {
+    display: none !important;
+}
+
+.header-overflow-mobile-section,
+.header-overflow-mobile-section [data-mobile-sync-status],
+.header-overflow-mobile-section [data-mobile-device-meta],
+.header-overflow-mobile-section [data-mobile-action] {
+    display: none;
+}
+
+.header-overflow-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 4px 2px;
+}
+
+.header-overflow-mobile-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 10px 8px;
+    border-radius: 6px;
+    background: var(--bg-subtle);
+    margin-bottom: 4px;
+}
+
+.header-overflow-status-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.header-overflow-device-row {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    line-height: 1.35;
 }
 
 .header-overflow-item {
@@ -1687,7 +1732,7 @@ body {
 
 @media (max-width: 640px) {
     body {
-        padding: 6px 8px;
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
     .dashboard-wrapper {
         gap: 8px;
@@ -1751,8 +1796,30 @@ body {
     #refreshBtn span {
         display: none;
     }
+    .header-overflow-menu {
+        min-width: 224px;
+        max-width: calc(100vw - 24px);
+    }
+    .header-overflow-mobile-section {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .header-overflow-mobile-section [data-mobile-sync-status] {
+        display: inline;
+    }
+    .header-overflow-mobile-section [data-mobile-device-meta] {
+        display: block;
+    }
+    .header-overflow-mobile-section [data-mobile-action] {
+        display: flex;
+    }
+    .header-overflow-item {
+        min-height: 40px;
+    }
     .main-tabs {
-        padding: 4px;
+        top: 6px;
+        padding: 3px 4px;
         gap: 4px;
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -1760,8 +1827,8 @@ body {
     .main-tabs .tab-btn {
         flex-direction: row;
         gap: 5px;
-        padding: 8px 6px;
-        min-height: 38px;
+        padding: 6px 6px;
+        min-height: 40px;
         font-size: max(0.8125rem, 13px);
         line-height: 1.2;
         flex: 1 1 auto;
@@ -1816,8 +1883,8 @@ body {
     }
 }
 
-/* Disable sticky tabs on narrow screens or low-height viewports (200% zoom safety) */
-@media (max-width: 720px), (max-height: 520px) {
+/* Disable sticky tabs on low-height viewports (200% zoom safety) while keeping sticky on tall portrait mobile */
+@media (max-height: 520px) {
     .main-tabs {
         position: static;
         backdrop-filter: none;
@@ -6427,8 +6494,11 @@ textarea::placeholder,
     }
     .filter-pill,
     .toggle-pill,
-    .dist-pill {
-        min-height: 36px;
+    .dist-pill,
+    .diag-filter-pill,
+    .range-btn,
+    .jump-link-pill {
+        min-height: 38px;
     }
     .sleep-coaching-panel,
     .editorial-callout-card {
@@ -7013,6 +7083,13 @@ select option {
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
+}
+
+section[id],
+details.hub-drawer[id],
+#sleepCoachingPanel,
+#whatIfSimulatorSection {
+    scroll-margin-top: 76px;
 }
 
 .jump-link-pill {
@@ -7848,5 +7925,63 @@ select option {
     }
     .modal-goal-z-row {
         grid-template-columns: 38px minmax(0, 1fr) 78px;
+    }
+    .tab-jump-links {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+    .jump-link-pill {
+        min-height: 38px;
+        padding: 6px 12px;
+    }
+    .hub-drawer-summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 10px;
+        row-gap: 4px;
+        padding: 10px 14px;
+        min-height: 48px;
+    }
+    .hub-drawer-title {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+        line-height: 1.35;
+    }
+    .hub-drawer-summary::after {
+        grid-column: 2;
+        grid-row: 1;
+        margin-left: 0;
+        align-self: start;
+    }
+    .hub-drawer-meta {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin-left: 0;
+        white-space: normal;
+        line-height: 1.3;
+    }
+}
+
+@media (max-width: 640px), (max-width: 960px) and (hover: none) and (pointer: coarse) {
+    #activitySearchInput,
+    #activitySortSelect,
+    #cycleDateSelect,
+    #sleepNightSelect,
+    #journalDateInput,
+    #journalCustomTagInput,
+    #journalNoteInput,
+    #sleepPlannerWakeInput,
+    #modalGoalSelect {
+        font-size: max(1rem, 16px);
+        min-width: 0;
+        max-width: 100%;
+    }
+    #cycleDateSelect {
+        height: 44px;
+        padding-top: 0;
+        padding-bottom: 0;
+        line-height: 1.2;
     }
 }

@@ -23,7 +23,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="style.css?v=20261219ui">
+    <link rel="stylesheet" href="style.css?v=20261229mobile">
 </head>
 <body>
     <div class="dashboard-wrapper">
@@ -74,6 +74,28 @@
                         </svg>
                     </button>
                     <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
+                        <div class="header-overflow-mobile-section">
+                            <div class="header-overflow-mobile-meta">
+                                <div class="header-overflow-status-row">
+                                    <span class="status-dot" aria-hidden="true"></span>
+                                    <span data-mobile-sync-status>Disinkronkan (Google Drive)</span>
+                                </div>
+                                <div class="header-overflow-device-row" data-mobile-device-meta>Forerunner 165 • Usia Kebugaran 19 tahun</div>
+                            </div>
+                            <button class="header-overflow-item" type="button" role="menuitem" data-mobile-action="refresh">
+                                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                                </svg>
+                                <span>Muat Ulang Data</span>
+                            </button>
+                            <button class="header-overflow-item" type="button" role="menuitem" data-mobile-action="theme">
+                                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                                </svg>
+                                <span data-mobile-theme-label>Ganti Tema: WHOOP Dark</span>
+                            </button>
+                            <div class="header-overflow-divider" role="separator"></div>
+                        </div>
                         <button class="header-overflow-item" id="exportSnapshotBtn" type="button" role="menuitem" title="Unduh Ringkasan Telemetri JSON">
                             <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -89,7 +111,7 @@
 
         <!-- Main Navigation Tabs -->
         <nav class="main-tabs" id="mainTabs" aria-label="Navigasi Utama">
-            <button class="tab-btn active" data-tab="tab-overview">
+            <button class="tab-btn active" data-tab="tab-overview" aria-current="page">
                 <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
                 <span>Ringkasan</span>
             </button>
@@ -264,11 +286,14 @@
 
             <!-- Quick Jump Links (Positioned below Command Deck for mobile above-the-fold) -->
             <nav class="tab-jump-links" aria-label="Lompat cepat Ringkasan">
-                <a class="jump-link-pill" href="#kpiGridOverview">KPI Harian</a>
-                <a class="jump-link-pill" href="#sleepCoachingPanel">Target Tidur</a>
-                <a class="jump-link-pill" href="#healthMonitorSection">Health Monitor</a>
-                <a class="jump-link-pill" href="#drawerTrendsCharts">Grafik Historis</a>
-                <a class="jump-link-pill" href="#activitiesSection">Aktivitas</a>
+                <a class="jump-link-pill" id="jumpOverviewKpi" href="#kpiGridOverview">KPI Harian</a>
+                <a class="jump-link-pill" id="jumpOverviewSleep" href="#sleepCoachingPanel">Target Tidur</a>
+                <a class="jump-link-pill" id="jumpOverviewHealth" href="#healthMonitorSection">Health Monitor</a>
+                <a class="jump-link-pill" id="jumpOverviewTrends" href="#drawerTrendsCharts">Grafik Historis</a>
+                <a class="jump-link-pill" id="jumpOverviewCorr" href="#drawerCorrelation">Korelasi Tidur</a>
+                <a class="jump-link-pill" id="jumpOverviewSleepArch" href="#drawerSleepArch">Fase Tidur</a>
+                <a class="jump-link-pill" id="jumpOverviewHeatmap" href="#drawerHeatmap">Kalender 90 Hari</a>
+                <a class="jump-link-pill" id="jumpOverviewActivities" href="#activitiesSection">Aktivitas</a>
             </nav>
 
             <!-- KPI Executive Summary Cards -->
@@ -482,14 +507,7 @@
                 </div>
             </section>
 
-            <!-- Collapsible Drawer: Historical Trend Charts -->
-            <details class="hub-drawer" id="drawerTrendsCharts" data-drawer="responsive" open>
-                <summary class="hub-drawer-summary">
-                    <span class="hub-drawer-title">Grafik Tren &amp; Analitik Historis (Langkah, Body Battery, Tidur, RHR)</span>
-                    <span class="hub-drawer-meta" id="drawerTrendsMeta">30 Hari</span>
-                </summary>
-                <div class="hub-drawer-body">
-            <!-- Chart Filters Bar -->
+            <!-- Chart Filters Bar (Always accessible on mobile even while charts drawer starts collapsed) -->
             <div class="chart-controls-bar">
                 <div class="controls-title">
                     <h3>Tren &amp; Analitik Historis</h3>
@@ -503,6 +521,13 @@
                 </div>
             </div>
 
+            <!-- Collapsible Drawer: Historical Trend Charts -->
+            <details class="hub-drawer" id="drawerTrendsCharts" data-drawer="responsive" open>
+                <summary class="hub-drawer-summary">
+                    <span class="hub-drawer-title">Grafik Tren &amp; Analitik Historis (Langkah, Body Battery, Tidur, RHR)</span>
+                    <span class="hub-drawer-meta" id="drawerTrendsMeta">30 Hari</span>
+                </summary>
+                <div class="hub-drawer-body">
             <!-- Charts Grid Section -->
             <section class="charts-section">
                 <div class="chart-card large-chart">
@@ -1948,7 +1973,7 @@
                 <span>Database: <code>data/garmin_database.sqlite</code> (Google Drive Multi-Device Synced)</span>
             </div>
             <div class="footer-right">
-                <span id="footerSyncTime">Terakhir diperbarui: 29 Des 2026, 10:01 WIB</span>
+                <span id="footerSyncTime">Terakhir diperbarui: 29 Des 2026, 11:01 WIB</span>
             </div>
         </footer>
     </div> <!-- .dashboard-wrapper -->
@@ -2259,6 +2284,6 @@
     <div id="dashboardToast" class="dashboard-toast" role="status" aria-live="polite"></div>
 
     <!-- Main App Script (Data loaded dynamically via single primary JSON fetch on HTTP/HTTPS or fallback JS on file://) -->
-    <script src="app.js?v=20261219ui"></script>
+    <script src="app.js?v=20261229mobile"></script>
 </body>
 </html>
