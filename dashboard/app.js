@@ -7895,12 +7895,15 @@ function setupFivePillarControls() {
             const journalSec = document.getElementById("dailyJournalSection") || document.getElementById("journalCheckinForm");
             if (journalSec && typeof journalSec.scrollIntoView === "function") {
                 const isExplicitReduced = typeof document !== "undefined" && document.documentElement &&
-                    document.documentElement.getAttribute && document.documentElement.getAttribute("data-reduced-motion") === "true";
+                    typeof document.documentElement.getAttribute === "function" &&
+                    document.documentElement.getAttribute("data-reduced-motion") === "true";
                 journalSec.scrollIntoView({ behavior: isExplicitReduced ? "auto" : "smooth", block: "start" });
             }
             const noteInput = document.getElementById("journalNoteInput");
             if (noteInput && typeof noteInput.focus === "function") {
-                noteInput.focus();
+                try {
+                    noteInput.focus({ preventScroll: true });
+                } catch (e) { /* ignore */ }
             }
         });
     }
@@ -9019,12 +9022,15 @@ function setupCoachTopJournalBtn() {
         const journalSec = document.getElementById("dailyJournalSection") || document.getElementById("journalCheckinForm");
         if (journalSec && typeof journalSec.scrollIntoView === "function") {
             const isExplicitReduced = typeof document !== "undefined" && document.documentElement &&
-                document.documentElement.getAttribute && document.documentElement.getAttribute("data-reduced-motion") === "true";
+                typeof document.documentElement.getAttribute === "function" &&
+                document.documentElement.getAttribute("data-reduced-motion") === "true";
             journalSec.scrollIntoView({ behavior: isExplicitReduced ? "auto" : "smooth", block: "start" });
         }
         const noteInput = document.getElementById("journalNoteInput");
         if (noteInput && typeof noteInput.focus === "function") {
-            noteInput.focus();
+            try {
+                noteInput.focus({ preventScroll: true });
+            } catch (e) { /* ignore */ }
         }
     });
 }

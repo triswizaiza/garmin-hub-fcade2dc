@@ -5368,8 +5368,9 @@ body::after {
 
 .cmd-sleep-stats-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    min-width: 0;
 }
 
 .cmd-mini-stat {
@@ -5377,6 +5378,8 @@ body::after {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     padding: 7px 10px;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .cmd-mini-stat strong {
@@ -6412,6 +6415,28 @@ textarea::placeholder,
     .cmd-card,
     .kpi-card {
         padding: 12px;
+        min-width: 0;
+    }
+    .cmd-sleep-card {
+        overflow: hidden;
+    }
+    .kpi-sparkline-row {
+        min-width: 0;
+        gap: 8px;
+    }
+    .kpi-sparkline-row > * {
+        min-width: 0;
+    }
+    .kpi-sparkline {
+        flex-shrink: 0;
+    }
+    .kpi-spark-delta {
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+        text-align: right;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
     }
     /* Compact Chart Heights on Mobile */
     .chart-container {
@@ -6546,6 +6571,22 @@ textarea::placeholder,
     }
     .activity-sort-select {
         width: 100%;
+    }
+}
+
+@media (max-width: 380px) {
+    .cmd-sleep-stats-row {
+        gap: 6px;
+    }
+    .cmd-mini-stat {
+        padding: 6px;
+    }
+    .cmd-mini-stat .cmd-micro-label {
+        font-size: 0.62rem;
+        letter-spacing: 0.01em;
+    }
+    .cmd-mini-stat strong {
+        font-size: 0.86rem;
     }
 }
 
