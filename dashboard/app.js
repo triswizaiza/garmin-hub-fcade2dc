@@ -48,6 +48,9 @@ let selectedRecoveryModel = "whoop_pure";
 let selectedSleepPlannerMode = "peak";
 let selectedSleepPlannerWakeTime = "06:00";
 let selectedPaWindow = 7;
+let activeLoadPromise = null;
+let lastLoadCompletedAt = 0;
+const LOAD_COOLDOWN_MS = 15000;
 
 function firstFiniteNumber(...candidates) {
     for (const val of candidates) {
@@ -58,12 +61,251 @@ function firstFiniteNumber(...candidates) {
     return null;
 }
 
+const DashboardFormatters = (() => {
+    const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+    function formatDateIndo(dateStr) {
+        if (!dateStr) return "-";
+        if (dateStr instanceof Date && Number.isFinite(dateStr.getTime())) {
+            const d = dateStr.getDate();
+            const m = MONTHS_ID[dateStr.getMonth()] || String(dateStr.getMonth() + 1);
+            const y = dateStr.getFullYear();
+            return `${d} ${m} ${y}`;
+        }
+        const str = String(dateStr).trim();
+        const m = str.match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return str || "-";
+        const monthIdx = parseInt(m[2], 10) - 1;
+        const day = parseInt(m[3], 10);
+        return `${day} ${MONTHS_ID[monthIdx] || m[2]} ${m[1]}`;
+    }
+
+    function formatDateRangeIndo(startStr, endStr) {
+        if (!startStr || !endStr) return "-";
+        const m1 = String(startStr).match(/(\d{4})-(\d{2})-(\d{2})/);
+        const m2 = String(endStr).match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (!m1 || !m2) return `${formatDateIndo(startStr)} – ${formatDateIndo(endStr)}`;
+        const d1 = parseInt(m1[3], 10);
+        const mo1 = MONTHS_ID[parseInt(m1[2], 10) - 1] || m1[2];
+        const d2 = parseInt(m2[3], 10);
+        const mo2 = MONTHS_ID[parseInt(m2[2], 10) - 1] || m2[2];
+        if (m1[1] === m2[1]) {
+            return `${d1} ${mo1} – ${d2} ${mo2} ${m2[1]}`;
+        }
+        return `${d1} ${mo1} ${m1[1]} – ${d2} ${mo2} ${m2[1]}`;
+    }
+
+    function formatTime24(input) {
+        if (input === null || input === undefined || input === "") return "-";
+        if (input instanceof Date) {
+            if (!Number.isFinite(input.getTime())) return "-";
+            const hh = String(input.getHours()).padStart(2, "0");
+            const mm = String(input.getMinutes()).padStart(2, "0");
+            return `${hh}:${mm}`;
+        }
+        if (typeof input === "number" && Number.isFinite(input)) {
+            const dt = new Date(input);
+            if (!Number.isFinite(dt.getTime())) return "-";
+            return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+        }
+        const str = String(input).trim();
+        const hm = str.match(/(?:T|\s|^)(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?/);
+        if (hm) {
+            return `${String(parseInt(hm[1], 10)).padStart(2, "0")}:${hm[2]}`;
+        }
+        const dt = new Date(str);
+        if (Number.isFinite(dt.getTime())) {
+            return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+        }
+        return "-";
+    }
+
+    function formatNumber(val, decimals = 0) {
+        if (val === null || val === undefined || val === "" || !Number.isFinite(Number(val))) return "-";
+        const num = Number(val);
+        const dec = Math.max(0, Math.min(6, Number(decimals) || 0));
+        const fixed = num.toFixed(dec);
+        const parts = fixed.split(".");
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        return parts.length > 1 ? `${intPart},${parts[1]}` : intPart;
+    }
+
+    function formatDuration(sec, mode = "long") {
+        if (sec === null || sec === undefined || !Number.isFinite(Number(sec)) || Number(sec) <= 0) return "-";
+        const totalSec = Math.round(Number(sec));
+        if (mode === "hms") {
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            if (hrs > 0) return `${hrs}j ${mins}m ${secs}s`;
+            return `${mins}m ${secs}s`;
+        }
+        const totalMin = Math.round(totalSec / 60);
+        const hrs = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        if (mode === "compact") {
+            if (hrs > 0 && mins > 0) return `${hrs}j ${mins}m`;
+            if (hrs > 0) return `${hrs}j`;
+            return `${mins}m`;
+        }
+        if (hrs > 0 && mins > 0) return `${hrs} jam ${mins} menit`;
+        if (hrs > 0) return `${hrs} jam`;
+        return `${mins} menit`;
+    }
+
+    function formatBiometric(kind, val) {
+        const hasVal = val !== null && val !== undefined && val !== "" && Number.isFinite(Number(val));
+        const numStr = hasVal ? formatNumber(Math.round(Number(val)), 0) : "-";
+        if (kind === "hrv") return hasVal ? `HRV ${numStr} ms` : "HRV -";
+        if (kind === "rhr") return hasVal ? `RHR ${numStr} bpm` : "RHR -";
+        if (kind === "bb") return hasVal ? `Body Battery ${numStr}/100` : "Body Battery -";
+        if (kind === "spo2_sleep") return hasVal ? `SpO2 Tidur ${numStr}%` : "SpO2 Tidur -";
+        if (kind === "spo2_daily") return hasVal ? `SpO2 Harian ${numStr}%` : "SpO2 Harian -";
+        if (kind === "sleep") return hasVal ? `Tidur ${numStr}%` : "Tidur -";
+        return hasVal ? numStr : "-";
+    }
+
+    function formatSleepNeedPct(pct) {
+        if (pct === null || pct === undefined || !Number.isFinite(Number(pct))) return "-";
+        return `${Math.round(Number(pct))}% kebutuhan tidur`;
+    }
+
+    function formatSyncAgo(isoStr) {
+        if (!isoStr) return "Disinkronkan (Google Drive)";
+        const genDate = new Date(isoStr);
+        if (!Number.isFinite(genDate.getTime())) return "Disinkronkan (Google Drive)";
+        const diffSec = Math.max(0, Math.floor((Date.now() - genDate.getTime()) / 1000));
+        if (diffSec < 60) return "Disinkronkan baru saja";
+        if (diffSec < 3600) return `Disinkronkan ${Math.floor(diffSec / 60)} menit lalu`;
+        if (diffSec < 86400) return `Disinkronkan ${Math.floor(diffSec / 3600)} jam lalu`;
+        return `Disinkronkan ${formatDateIndo(genDate)}`;
+    }
+
+    function normalizeBadgeName(name) {
+        if (!name || typeof name !== "string") return "Achievement";
+        const fixedTypo = name.replace(/Well-Oilded/gi, "Well-Oiled");
+        const preserveUpper = new Set(["20K", "15K", "10K", "5K", "VO2", "HR", "PR", "AZM", "HRV", "RHR"]);
+        return fixedTypo
+            .trim()
+            .split(/\s+/)
+            .map(word => word
+                .split("-")
+                .map(seg => {
+                    const upper = seg.toUpperCase();
+                    if (preserveUpper.has(upper)) return upper;
+                    if (!seg) return seg;
+                    return seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase();
+                })
+                .join("-")
+            )
+            .join(" ");
+    }
+
+    return Object.freeze({
+        formatDateIndo,
+        formatDateRangeIndo,
+        formatTime24,
+        formatNumber,
+        formatDuration,
+        formatBiometric,
+        formatSleepNeedPct,
+        formatSyncAgo,
+        normalizeBadgeName
+    });
+})();
+
+function getScoreTone(score) {
+    if (score === null || score === undefined || score === "" || !Number.isFinite(Number(score))) {
+        return { zone: "calibrating", cssClass: "tone-fjord", hexToken: "--accent-fjord", label: "Data Tidak Lengkap" };
+    }
+    const s = Number(score);
+    if (s >= 67) {
+        return { zone: "pine", cssClass: "tone-pine", hexToken: "--accent-pine", label: "Optimal" };
+    }
+    if (s >= 34) {
+        return { zone: "ochre", cssClass: "tone-ochre", hexToken: "--accent-ochre", label: "Moderat" };
+    }
+    return { zone: "oxblood", cssClass: "tone-oxblood", hexToken: "--accent-oxblood", label: "Rendah" };
+}
+
+function roundPercentagesLargestRemainder(countsInput) {
+    const isArray = Array.isArray(countsInput);
+    const keys = isArray ? countsInput.map((_, i) => i) : Object.keys(countsInput || {});
+    const counts = keys.map(k => Math.max(0, Number(countsInput[k]) || 0));
+    const total = counts.reduce((s, v) => s + v, 0);
+
+    if (total <= 0) {
+        if (isArray) return counts.map(() => 0);
+        const zeroOut = {};
+        keys.forEach(k => { zeroOut[k] = 0; });
+        return zeroOut;
+    }
+
+    const items = keys.map((k, idx) => {
+        const exact = (counts[idx] / total) * 100;
+        const floored = Math.floor(exact);
+        return { key: k, idx, count: counts[idx], floored, rem: exact - floored };
+    });
+
+    const floorSum = items.reduce((s, x) => s + x.floored, 0);
+    const remaining = Math.max(0, 100 - floorSum);
+    const sortedForRem = [...items].sort((a, b) => {
+        if (Math.abs(b.rem - a.rem) > 1e-12) return b.rem - a.rem;
+        if (b.count !== a.count) return b.count - a.count;
+        return a.idx - b.idx;
+    });
+    for (let i = 0; i < remaining && i < sortedForRem.length; i++) {
+        sortedForRem[i].floored += 1;
+    }
+
+    if (isArray) {
+        const outArr = new Array(keys.length).fill(0);
+        items.forEach(it => { outArr[it.idx] = it.floored; });
+        return outArr;
+    }
+    const outObj = {};
+    items.forEach(it => { outObj[it.key] = it.floored; });
+    return outObj;
+}
+
+if (typeof window !== "undefined") {
+    window.DashboardFormatters = DashboardFormatters;
+    window.getScoreTone = getScoreTone;
+    window.roundPercentagesLargestRemainder = roundPercentagesLargestRemainder;
+}
+
 // =============================================================================
 // R2: DYNAMIC METRIC COUNT-UP ANIMATION ENGINE
 // =============================================================================
 
-// Concurrency tracker: stores active requestAnimationFrame handle per DOM element
+// Concurrency tracker: stores active requestAnimationFrame handle & generation token per DOM element
 const activeCountUpMap = new WeakMap();
+const activeCountUpElements = new Set();
+const countUpTokenMap = new WeakMap();
+
+function cancelCountUpAnimation(target) {
+    const element = (typeof target === 'string' && typeof document !== 'undefined')
+        ? document.querySelector(target)
+        : target;
+    if (!element) return;
+    const nextToken = (countUpTokenMap.get(element) || 0) + 1;
+    countUpTokenMap.set(element, nextToken);
+    if (activeCountUpMap.has(element)) {
+        if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(activeCountUpMap.get(element));
+        }
+        activeCountUpMap.delete(element);
+    }
+    activeCountUpElements.delete(element);
+    if (element.classList && typeof element.classList.remove === 'function') {
+        element.classList.remove('counting-active');
+    }
+}
+
+function cancelAllCountUpAnimations() {
+    Array.from(activeCountUpElements).forEach((el) => cancelCountUpAnimation(el));
+    activeCountUpElements.clear();
+}
 
 /**
  * Cubic ease-out interpolation
@@ -89,7 +331,7 @@ function formatMetricValue(val, format) {
         return Math.round(num).toLocaleString('id-ID');
     }
     if (format === 'decimal-1') {
-        return num.toFixed(1);
+        return DashboardFormatters.formatNumber(num, 1);
     }
     return String(Math.round(num));
 }
@@ -110,6 +352,7 @@ function animateCountUp(target, targetValue, options = {}) {
     if (!element) return;
 
     if (targetValue === null || targetValue === undefined || isNaN(Number(targetValue))) {
+        cancelCountUpAnimation(element);
         element.textContent = "--";
         return;
     }
@@ -137,27 +380,15 @@ function animateCountUp(target, targetValue, options = {}) {
     const hasRAF = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function';
 
     if (prefersReducedMotion || !hasRAF) {
-        if (activeCountUpMap.has(element)) {
-            if (typeof window.cancelAnimationFrame === 'function') {
-                window.cancelAnimationFrame(activeCountUpMap.get(element));
-            }
-            activeCountUpMap.delete(element);
-        }
-        if (element.classList && typeof element.classList.remove === 'function') {
-            element.classList.remove('counting-active');
-        }
+        cancelCountUpAnimation(element);
         element.textContent = formattedFinal;
         if (typeof onComplete === 'function') onComplete();
         return;
     }
 
-    // 2. Prevent concurrent animation collisions: cancel any existing animation on this element
-    if (activeCountUpMap.has(element)) {
-        if (typeof window.cancelAnimationFrame === 'function') {
-            window.cancelAnimationFrame(activeCountUpMap.get(element));
-        }
-        activeCountUpMap.delete(element);
-    }
+    // 2. Prevent concurrent animation collisions: cancel any existing animation and advance token
+    cancelCountUpAnimation(element);
+    const runToken = countUpTokenMap.get(element) || 1;
 
     // 3. Set starting value immediately and activate highlight glow
     element.textContent = formatMetricValue(startValue, format);
@@ -170,6 +401,9 @@ function animateCountUp(target, targetValue, options = {}) {
         : Date.now();
 
     function step(timestamp) {
+        if (countUpTokenMap.get(element) !== runToken) {
+            return;
+        }
         const currentTime = (typeof performance !== 'undefined' && performance.now)
             ? timestamp
             : Date.now();
@@ -180,8 +414,12 @@ function animateCountUp(target, targetValue, options = {}) {
         if (progress < 1) {
             const currentNumeric = startValue + (numTarget - startValue) * easedProgress;
             element.textContent = formatMetricValue(currentNumeric, format);
+            if (countUpTokenMap.get(element) !== runToken) {
+                return;
+            }
             const frameId = window.requestAnimationFrame(step);
             activeCountUpMap.set(element, frameId);
+            activeCountUpElements.add(element);
         } else {
             // Guarantee exact final settled string with zero corruption
             element.textContent = formattedFinal;
@@ -189,12 +427,14 @@ function animateCountUp(target, targetValue, options = {}) {
                 element.classList.remove('counting-active');
             }
             activeCountUpMap.delete(element);
+            activeCountUpElements.delete(element);
             if (typeof onComplete === 'function') onComplete();
         }
     }
 
     const initialFrameId = window.requestAnimationFrame(step);
     activeCountUpMap.set(element, initialFrameId);
+    activeCountUpElements.add(element);
 }
 
 function parseDisplayedMetricValue(el, format) {
@@ -217,11 +457,15 @@ function parseDisplayedMetricValue(el, format) {
 function triggerMetricCountUpAnimations(data, options = {}) {
     if (!data) return;
 
-    const latest = (data.daily_history && data.daily_history.find(d => d.total_steps !== null || d.resting_hr !== null))
+    const activeDate = (typeof selectedCycleDate === "string" && selectedCycleDate) ? selectedCycleDate : null;
+    const metrics = (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.getMetricsForDate === "function")
+        ? GarminAnalyticsEngine.getMetricsForDate(activeDate, data, latestAnalyticsResult)
+        : null;
+    const latest = (metrics && metrics.day)
+        || (data.daily_history && data.daily_history.find(d => d.total_steps !== null || d.resting_hr !== null))
         || (data.daily_history && data.daily_history[0])
         || {};
     const perf = data.performance_metrics || {};
-    const sleepDay = (data.daily_history && data.daily_history.find(d => d.sleep_score !== null && d.sleep_score !== undefined)) || latest;
     const startValues = (options && options.startValues) ? options.startValues : null;
     const getStart = (id, fallbackVal = 0) => (
         startValues && Object.prototype.hasOwnProperty.call(startValues, id) && Number.isFinite(startValues[id])
@@ -234,82 +478,115 @@ function triggerMetricCountUpAnimations(data, options = {}) {
     // 1. #valSteps (Locale formatted integer, e.g. "5.069")
     const stepsEl = document.getElementById("valSteps");
     if (stepsEl) {
-        animateCountUp(stepsEl, firstFiniteNumber(latest.total_steps, 0), {
-            duration: animDuration,
-            startValue: getStart("valSteps", 0),
-            format: 'locale-int'
-        });
+        const stepsVal = metrics ? metrics.steps : firstFiniteNumber(latest.total_steps);
+        if (stepsVal !== null) {
+            animateCountUp(stepsEl, stepsVal, {
+                duration: animDuration,
+                startValue: getStart("valSteps", 0),
+                format: 'locale-int'
+            });
+        } else {
+            cancelCountUpAnimation(stepsEl);
+            stepsEl.textContent = "-";
+        }
     }
 
     // 2. #valBodyBattery (Integer, e.g. "16")
     const bbEl = document.getElementById("valBodyBattery");
     if (bbEl) {
-        const bbTarget = firstFiniteNumber(latest.body_battery_latest, latest.body_battery_max, 59);
-        animateCountUp(bbEl, bbTarget, {
-            duration: animDuration,
-            startValue: getStart("valBodyBattery", 0),
-            format: 'int'
-        });
+        const bbTarget = metrics
+            ? firstFiniteNumber(metrics.bodyBatteryLatest, metrics.bodyBatteryMax)
+            : firstFiniteNumber(latest.body_battery_latest, latest.body_battery_max);
+        if (bbTarget !== null) {
+            animateCountUp(bbEl, bbTarget, {
+                duration: animDuration,
+                startValue: getStart("valBodyBattery", 0),
+                format: 'int'
+            });
+        } else {
+            cancelCountUpAnimation(bbEl);
+            bbEl.textContent = "-";
+        }
     }
 
     // 3. #valSleepScore (Integer, e.g. "52")
     const sleepEl = document.getElementById("valSleepScore");
     if (sleepEl) {
-        const sleepTarget = firstFiniteNumber(sleepDay.sleep_score, 62);
-        animateCountUp(sleepEl, sleepTarget, {
-            duration: animDuration,
-            startValue: getStart("valSleepScore", 0),
-            format: 'int'
-        });
+        const sleepTarget = metrics ? metrics.sleepScore : firstFiniteNumber(latest.sleep_score);
+        if (sleepTarget !== null) {
+            animateCountUp(sleepEl, sleepTarget, {
+                duration: animDuration,
+                startValue: getStart("valSleepScore", 0),
+                format: 'int'
+            });
+        } else {
+            cancelCountUpAnimation(sleepEl);
+            sleepEl.textContent = "-";
+        }
     }
 
     // 4. #valRHR (Integer, e.g. "58")
     const rhrEl = document.getElementById("valRHR");
     if (rhrEl) {
-        const rhrTarget = firstFiniteNumber(latest.resting_hr, 53);
-        animateCountUp(rhrEl, rhrTarget, {
-            duration: animDuration,
-            startValue: getStart("valRHR", 0),
-            format: 'int'
-        });
+        const rhrTarget = metrics ? metrics.rhr : firstFiniteNumber(latest.resting_hr);
+        if (rhrTarget !== null) {
+            animateCountUp(rhrEl, rhrTarget, {
+                duration: animDuration,
+                startValue: getStart("valRHR", 0),
+                format: 'int'
+            });
+        } else {
+            cancelCountUpAnimation(rhrEl);
+            rhrEl.textContent = "-";
+        }
     }
 
     // 5. #perfVO2Max (Float 1 decimal, e.g. "48.0")
     const vo2El = document.getElementById("perfVO2Max");
     if (vo2El) {
-        const vo2Target = firstFiniteNumber(perf.vo2_max_run, 48.0);
-        animateCountUp(vo2El, vo2Target, {
-            duration: animDuration,
-            startValue: getStart("perfVO2Max", 0),
-            format: 'decimal-1'
-        });
+        const vo2Target = firstFiniteNumber(perf.vo2_max_run);
+        if (vo2Target !== null) {
+            animateCountUp(vo2El, vo2Target, {
+                duration: animDuration,
+                startValue: getStart("perfVO2Max", 0),
+                format: 'decimal-1'
+            });
+        } else {
+            cancelCountUpAnimation(vo2El);
+            vo2El.textContent = "-";
+        }
     }
 
-    // 6. #perfFitnessAge (Integer, e.g. "18")
+    // 6. #perfFitnessAge (Integer, e.g. "19")
     const fageEl = document.getElementById("perfFitnessAge");
     if (fageEl) {
         const fageRaw = firstFiniteNumber(perf.fitness_age);
-        const fageTarget = fageRaw !== null ? Math.round(fageRaw) : 18;
-        animateCountUp(fageEl, fageTarget, {
-            duration: animDuration,
-            startValue: getStart("perfFitnessAge", 0),
-            format: 'int'
-        });
+        if (fageRaw !== null) {
+            animateCountUp(fageEl, Math.round(fageRaw), {
+                duration: animDuration,
+                startValue: getStart("perfFitnessAge", 0),
+                format: 'int'
+            });
+        } else {
+            cancelCountUpAnimation(fageEl);
+            fageEl.textContent = "-";
+        }
     }
 
-    // 7. #readinessScoreVal / #readinessScore (Integer, e.g. "76")
+    // 7. #readinessScoreVal / #readinessScore (Integer, e.g. "60")
     const readinessEl = document.getElementById("readinessScoreVal") || document.getElementById("readinessScore");
     if (readinessEl) {
         const rawReadiness = (readinessEl.dataset && readinessEl.dataset.target != null && readinessEl.dataset.target !== "")
             ? readinessEl.dataset.target
             : readinessEl.textContent;
         const parsedReadiness = parseInt(rawReadiness, 10);
-        const readinessTarget = Number.isFinite(parsedReadiness) ? parsedReadiness : 76;
-        animateCountUp(readinessEl, readinessTarget, {
-            duration: animDuration,
-            startValue: getStart("readinessScoreVal", 0),
-            format: 'int'
-        });
+        if (Number.isFinite(parsedReadiness)) {
+            animateCountUp(readinessEl, parsedReadiness, {
+                duration: animDuration,
+                startValue: getStart("readinessScoreVal", 0),
+                format: 'int'
+            });
+        }
     }
 }
 
@@ -330,12 +607,14 @@ if (typeof document !== "undefined") {
             loadDashboardData();
         }, 15000);
 
-        // Auto-sync whenever user switches back to this tab or focuses the window
+        // Auto-sync whenever user switches back to this tab or focuses the window (with 15s cooldown)
         window.addEventListener("focus", () => {
-            loadDashboardData();
+            if (Date.now() - lastLoadCompletedAt >= LOAD_COOLDOWN_MS) {
+                loadDashboardData();
+            }
         });
         document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") {
+            if (document.visibilityState === "visible" && (Date.now() - lastLoadCompletedAt >= LOAD_COOLDOWN_MS)) {
                 loadDashboardData();
             }
         });
@@ -389,16 +668,22 @@ function switchToTab(tabId) {
     const tabContents = document.querySelectorAll(".tab-content");
     if (!tabButtons || !tabContents) return;
 
-    tabButtons.forEach(b => b.classList.remove("active"));
-    tabContents.forEach(c => c.classList.remove("active"));
+    tabButtons.forEach(b => {
+        if (b.classList) b.classList.remove("active");
+        if (typeof b.removeAttribute === "function") b.removeAttribute("aria-current");
+    });
+    tabContents.forEach(c => {
+        if (c.classList) c.classList.remove("active");
+    });
 
     tabButtons.forEach(b => {
         if (b.dataset && b.dataset.tab === tabId) {
-            b.classList.add("active");
+            if (b.classList) b.classList.add("active");
+            if (typeof b.setAttribute === "function") b.setAttribute("aria-current", "page");
         }
     });
     const targetContent = document.getElementById(tabId);
-    if (targetContent) {
+    if (targetContent && targetContent.classList) {
         targetContent.classList.add("active");
     }
     if (tabId === "tab-overview") {
@@ -421,10 +706,37 @@ function switchToTab(tabId) {
 
 function setupTabNavigation() {
     const tabButtons = document.querySelectorAll(".tab-btn");
+    const mainTabs = typeof document !== "undefined" ? document.getElementById("mainTabs") : null;
+    let initialMainTabsTop = 70;
+    if (mainTabs && typeof mainTabs.getBoundingClientRect === "function") {
+        const initialScrollY = (typeof window !== "undefined" && typeof window.scrollY === "number") ? window.scrollY : 0;
+        const rectTop = mainTabs.getBoundingClientRect().top;
+        if (Number.isFinite(rectTop)) {
+            initialMainTabsTop = Math.max(40, Math.round(rectTop + initialScrollY));
+        }
+    }
 
     tabButtons.forEach(btn => {
         btn.addEventListener("click", () => {
-            switchToTab(btn.dataset.tab);
+            const targetTab = btn.dataset ? btn.dataset.tab : null;
+            if (targetTab) {
+                switchToTab(targetTab);
+            }
+            if (
+                typeof window !== "undefined" &&
+                typeof window.scrollY === "number" &&
+                typeof window.scrollTo === "function" &&
+                window.scrollY > initialMainTabsTop
+            ) {
+                const isReduced = typeof document !== "undefined" &&
+                    document.documentElement &&
+                    typeof document.documentElement.getAttribute === "function" &&
+                    document.documentElement.getAttribute("data-reduced-motion") === "true";
+                window.scrollTo({
+                    top: 0,
+                    behavior: isReduced ? "auto" : "smooth"
+                });
+            }
         });
     });
 }
@@ -492,9 +804,40 @@ function setupEventListeners() {
     setupGlobalKeyboardShortcuts();
     setupFivePillarControls();
     setupWhoopEditionControls();
+    setupOverflowMenu();
+    setupRecoveryMethodModal();
+    setupCollapsibleDrawers();
+    setupJumpLinks();
+    setupCoachTopJournalBtn();
+    setupRecoveryFlowModal();
+    setupReadinessBaselineModal();
+}
+
+function injectDashboardScript(srcUrl) {
+    return new Promise((resolve) => {
+        if (typeof document === "undefined" || !document.head) {
+            resolve(false);
+            return;
+        }
+        const oldScript = document.getElementById("dynamicDataScript");
+        if (oldScript) oldScript.remove();
+
+        const script = document.createElement("script");
+        script.id = "dynamicDataScript";
+        script.src = srcUrl;
+        script.onload = () => resolve(Boolean(window.GARMIN_DASHBOARD_DATA));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+    });
 }
 
 async function loadDashboardData(callback, forceRender = false) {
+    if (activeLoadPromise) {
+        await activeLoadPromise;
+        if (callback) callback();
+        return;
+    }
+
     let loaded = false;
 
     const applyData = (data) => {
@@ -512,53 +855,70 @@ async function loadDashboardData(callback, forceRender = false) {
         return false;
     };
 
-    // 1. Try dynamic script reload with timestamp (guaranteed to bypass cache on file:// & browser)
-    try {
-        await new Promise((resolve) => {
-            const oldScript = document.getElementById("dynamicDataScript");
-            if (oldScript) oldScript.remove();
+    activeLoadPromise = (async () => {
+        const isFileProtocol = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
 
-            const script = document.createElement("script");
-            script.id = "dynamicDataScript";
-            script.src = "dashboard_data.js?t=" + Date.now();
-            script.onload = () => {
-                if (window.GARMIN_DASHBOARD_DATA) {
+        if (!isFileProtocol) {
+            // HTTP/HTTPS: Single primary JSON fetch (fallback script injection ONLY if primary fetch fails)
+            try {
+                const fetchOpts = forceRender ? { cache: "no-store" } : undefined;
+                const response = await fetch("../data/dashboard_data.json", fetchOpts);
+                if (response && response.ok) {
+                    const data = await response.json();
+                    applyData(data);
+                }
+            } catch (error) {
+                // Fall through to fallback script injection
+            }
+
+            if (!loaded) {
+                const okPrimaryJs = await injectDashboardScript("dashboard_data.js");
+                if (okPrimaryJs && window.GARMIN_DASHBOARD_DATA) {
                     applyData(window.GARMIN_DASHBOARD_DATA);
                 }
-                resolve();
-            };
-            script.onerror = () => {
-                resolve();
-            };
-            document.head.appendChild(script);
-        });
-    } catch (e) {
-        console.warn("Dynamic script load error:", e);
-    }
-
-    // 2. Try fetching JSON only when served over HTTP/HTTPS (skip on file:// to avoid Fetch scheme errors)
-    const isFileProtocol = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
-    if (!loaded && !isFileProtocol) {
-        try {
-            const response = await fetch("../data/dashboard_data.json?t=" + Date.now());
-            if (response.ok) {
-                const data = await response.json();
-                applyData(data);
+                if (!loaded) {
+                    const okBackupJs = await injectDashboardScript("../data/dashboard_data.js");
+                    if (okBackupJs && window.GARMIN_DASHBOARD_DATA) {
+                        applyData(window.GARMIN_DASHBOARD_DATA);
+                    }
+                }
             }
-        } catch (error) {
-            // Ignore network error when offline
+        } else {
+            // file:// protocol: ZERO fetch() calls; inject dashboard_data.js once (cache-bust only on manual Refresh)
+            if (!forceRender && window.GARMIN_DASHBOARD_DATA && typeof window.GARMIN_DASHBOARD_DATA === "object") {
+                applyData(window.GARMIN_DASHBOARD_DATA);
+            }
+            if (!loaded) {
+                const suffix = forceRender ? `?t=${Date.now()}` : "";
+                const okPrimaryJs = await injectDashboardScript(`dashboard_data.js${suffix}`);
+                if (okPrimaryJs && window.GARMIN_DASHBOARD_DATA) {
+                    applyData(window.GARMIN_DASHBOARD_DATA);
+                }
+                if (!loaded) {
+                    const okBackupJs = await injectDashboardScript(`../data/dashboard_data.js${suffix}`);
+                    if (okBackupJs && window.GARMIN_DASHBOARD_DATA) {
+                        applyData(window.GARMIN_DASHBOARD_DATA);
+                    }
+                }
+            }
         }
-    }
 
-    // 3. Fallback to existing window.GARMIN_DASHBOARD_DATA if not yet loaded
-    if (!loaded && window.GARMIN_DASHBOARD_DATA && typeof window.GARMIN_DASHBOARD_DATA === "object") {
-        applyData(window.GARMIN_DASHBOARD_DATA);
-    }
+        if (!loaded && window.GARMIN_DASHBOARD_DATA && typeof window.GARMIN_DASHBOARD_DATA === "object") {
+            applyData(window.GARMIN_DASHBOARD_DATA);
+        }
 
-    if (!loaded) {
-        showDataLoadNotice("Gagal memuat data. Jalankan run_sync.bat terlebih dahulu.");
-    } else {
-        updateSyncStatusDisplay();
+        if (!loaded) {
+            showDataLoadNotice("Gagal memuat data. Jalankan run_sync.bat terlebih dahulu.");
+        } else {
+            updateSyncStatusDisplay();
+        }
+    })();
+
+    try {
+        await activeLoadPromise;
+    } finally {
+        activeLoadPromise = null;
+        lastLoadCompletedAt = Date.now();
     }
 
     if (callback) callback();
@@ -566,32 +926,69 @@ async function loadDashboardData(callback, forceRender = false) {
 
 function updateSyncStatusDisplay() {
     if (!dashboardData || !dashboardData.generated_at) {
-        showDataLoadNotice("Data Synced (Google Drive)");
+        showDataLoadNotice("Disinkronkan (Google Drive)");
         return;
     }
-
-    const genDate = new Date(dashboardData.generated_at);
-    const now = new Date();
-    const diffSec = Math.floor((now - genDate) / 1000);
-
-    let timeText = "";
-    if (diffSec < 60) {
-        timeText = "Baru saja";
-    } else if (diffSec < 3600) {
-        timeText = `${Math.floor(diffSec / 60)} mnt lalu`;
-    } else if (diffSec < 86400) {
-        timeText = `${Math.floor(diffSec / 3600)} jam lalu`;
-    } else {
-        timeText = genDate.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-    }
-
-    showDataLoadNotice(`Live Synced • ${timeText}`);
+    showDataLoadNotice(DashboardFormatters.formatSyncAgo(dashboardData.generated_at));
 }
 
 function showDataLoadNotice(msg) {
     const banner = document.getElementById("syncStatusText");
     if (banner && msg) {
         banner.textContent = msg;
+    }
+    syncOverflowMobileControls();
+}
+
+function getActiveCycleDate() {
+    if (!dashboardData || !Array.isArray(dashboardData.daily_history) || dashboardData.daily_history.length === 0) {
+        return null;
+    }
+    const dates = dashboardData.daily_history.map(d => d && d.calendar_date).filter(Boolean);
+    if (selectedCycleDate && dates.includes(selectedCycleDate)) {
+        return selectedCycleDate;
+    }
+    if (latestAnalyticsResult && latestAnalyticsResult.latestDate && dates.includes(latestAnalyticsResult.latestDate)) {
+        return latestAnalyticsResult.latestDate;
+    }
+    if (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getMetricsForDate) {
+        const latestM = GarminAnalyticsEngine.getMetricsForDate(null, dashboardData, latestAnalyticsResult);
+        if (latestM && latestM.dateStr) return latestM.dateStr;
+    }
+    return dates[0] || null;
+}
+
+function setSelectedCycleDate(dateStr) {
+    selectedCycleDate = dateStr || null;
+    if (!dashboardData) return;
+    cancelAllCountUpAnimations();
+
+    const activeDate = getActiveCycleDate();
+    const metrics = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getMetricsForDate)
+        ? GarminAnalyticsEngine.getMetricsForDate(activeDate, dashboardData, latestAnalyticsResult)
+        : null;
+    const activeDay = (metrics && metrics.day) ? metrics.day : { calendar_date: activeDate };
+
+    const setJournalInputForCycle = !isJournalFormActiveOrDirty();
+    renderKPIs(activeDay, dashboardData.daily_history || []);
+    renderChartsOverview();
+    renderTelemetryHeatmap();
+    renderAICoachIntelligence();
+    renderPerformanceTab();
+    renderFivePillarsUI();
+    if (setJournalInputForCycle && activeDate) {
+        const dateInput = document.getElementById("journalDateInput");
+        if (dateInput && !isJournalFormActiveOrDirty()) {
+            dateInput.value = activeDate;
+            const store = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.readJournalStore)
+                ? GarminAnalyticsEngine.readJournalStore()
+                : null;
+            const entriesMap = store && store.entries ? store.entries : {};
+            syncJournalFormControlsFromEntry(activeDate, entriesMap[activeDate] || null);
+        }
+    }
+    if (activeKpiType) {
+        openKpiDrilldown(activeKpiType, false);
     }
 }
 
@@ -612,14 +1009,14 @@ function renderAllDashboardSections() {
             )
         }
         : null;
+    cancelAllCountUpAnimations();
 
     // 1. Update Header & Footer Sync Info
     updateSyncStatusDisplay();
     if (dashboardData.generated_at) {
-        const genDate = new Date(dashboardData.generated_at);
         const footerEl = document.getElementById("footerSyncTime");
         if (footerEl) {
-            footerEl.textContent = `Terakhir diperbarui: ${genDate.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+            footerEl.textContent = `Terakhir diperbarui: ${DashboardFormatters.formatDateIndo(dashboardData.generated_at)}, ${DashboardFormatters.formatTime24(dashboardData.generated_at)} WIB`;
         }
     }
 
@@ -631,9 +1028,12 @@ function renderAllDashboardSections() {
         ? GarminAnalyticsEngine.analyzeAll(dashboardData, null, { rangeDays: currentRange, recoveryMode: activeRecoveryModel })
         : null;
 
-    const latestDay = (dashboardData.daily_history && dashboardData.daily_history.find(d => d.total_steps !== null || d.resting_hr !== null))
-        || (dashboardData.daily_history && dashboardData.daily_history[0])
-        || {};
+    const activeDate = getActiveCycleDate();
+    const activeMetrics = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getMetricsForDate)
+        ? GarminAnalyticsEngine.getMetricsForDate(activeDate, dashboardData, latestAnalyticsResult)
+        : null;
+    const latestDay = (activeMetrics && activeMetrics.day) ? activeMetrics.day : { calendar_date: activeDate };
+
     renderKPIs(latestDay, dashboardData.daily_history || []);
     renderChartsOverview();
     renderTelemetryHeatmap();
@@ -652,7 +1052,7 @@ function renderAllDashboardSections() {
     triggerMetricCountUpAnimations(dashboardData, prevMetricValues ? { startValues: prevMetricValues } : {});
     hasAnimatedInitialMetrics = true;
 
-    // 6. Refresh Interactive Modules (R1, R2, R3, R4)
+    // 7. Refresh Interactive Modules (R1, R2, R3, R4)
     if (activeKpiType) {
         openKpiDrilldown(activeKpiType, false);
     }
@@ -662,12 +1062,21 @@ function renderAllDashboardSections() {
 }
 
 function renderKPIs(latest, history) {
+    const targetDate = (latest && latest.calendar_date) ? latest.calendar_date : null;
+    const metrics = (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.getMetricsForDate === "function")
+        ? GarminAnalyticsEngine.getMetricsForDate(targetDate, dashboardData || { daily_history: history || [] }, latestAnalyticsResult)
+        : null;
+    const dayObj = (metrics && metrics.day) ? metrics.day : (latest || {});
+
     // Steps
-    const steps = latest.total_steps || 0;
-    const goal = latest.step_goal || 4370;
-    const stepPct = Math.min(Math.round((steps / goal) * 100), 100);
+    const steps = metrics ? metrics.steps : firstFiniteNumber(dayObj.total_steps);
+    const goal = metrics ? metrics.stepGoal : firstFiniteNumber(dayObj.step_goal);
+    const stepPct = (steps !== null && goal !== null && goal > 0) ? Math.min(Math.round((steps / goal) * 100), 100) : 0;
     const valStepsEl = document.getElementById("valSteps");
-    if (valStepsEl) valStepsEl.textContent = steps.toLocaleString("id-ID");
+    if (valStepsEl) {
+        cancelCountUpAnimation(valStepsEl);
+        valStepsEl.textContent = steps !== null ? Math.round(steps).toLocaleString("id-ID") : "-";
+    }
 
     const stepProgressEl = document.getElementById("stepProgress");
     if (stepProgressEl) {
@@ -697,18 +1106,34 @@ function renderKPIs(latest, history) {
     }
 
     const stepSubEl = document.getElementById("stepGoalSubtext");
-    if (stepSubEl) stepSubEl.textContent = `Target: ${goal.toLocaleString("id-ID")} (${stepPct}% tercapai)`;
+    if (stepSubEl) {
+        stepSubEl.textContent = (goal !== null && goal > 0)
+            ? `Target: ${Math.round(goal).toLocaleString("id-ID")} (${stepPct}% tercapai)`
+            : "Target: -";
+    }
 
-    // Body Battery & Stress
-    const bb = firstFiniteNumber(latest.body_battery_latest, latest.body_battery_max, 59);
-    const stress = firstFiniteNumber(latest.avg_stress, 17);
+    // Body Battery & Stress (strict date scoping)
+    const bb = metrics
+        ? firstFiniteNumber(metrics.bodyBatteryLatest, metrics.bodyBatteryMax)
+        : firstFiniteNumber(dayObj.body_battery_latest, dayObj.body_battery_max);
+    const stress = metrics ? metrics.stressDailyAvg : firstFiniteNumber(dayObj.avg_stress);
     const valBBEl = document.getElementById("valBodyBattery");
-    if (valBBEl) valBBEl.textContent = bb;
+    if (valBBEl) {
+        cancelCountUpAnimation(valBBEl);
+        valBBEl.textContent = bb !== null ? String(Math.round(bb)) : "-";
+    }
     const bbSubEl = document.getElementById("bodyBatterySubtext");
-    if (bbSubEl) bbSubEl.textContent = `Stres Harian Rata-rata: ${stress} (${stress < 25 ? 'Rendah/Pemulihan' : 'Sedang'})`;
+    if (bbSubEl) {
+        bbSubEl.textContent = stress !== null
+            ? `Stres Harian Rata-rata: ${Math.round(stress)} (${stress < 25 ? "Rendah/Pemulihan" : (stress <= 50 ? "Sedang" : "Tinggi")})`
+            : "Stres Harian Rata-rata: -";
+    }
     const bbBadge = document.getElementById("badgeBodyBattery");
     if (bbBadge) {
-        if (bb >= 50) {
+        if (bb === null) {
+            bbBadge.textContent = "Data Kosong";
+            bbBadge.className = "kpi-badge badge-warning";
+        } else if (bb >= 50) {
             bbBadge.textContent = "Bertenaga";
             bbBadge.className = "kpi-badge badge-success";
         } else {
@@ -717,39 +1142,94 @@ function renderKPIs(latest, history) {
         }
     }
 
-    // Sleep Score
-    let sleepDay = history.find(d => d.sleep_score !== null && d.sleep_score !== undefined) || latest;
-    const score = firstFiniteNumber(sleepDay.sleep_score, 62);
-    const sleepSec = firstFiniteNumber(sleepDay.sleeping_seconds, sleepDay.total_sleep_sec);
-    const totalSleepHours = (sleepSec !== null ? sleepSec : 21600) / 3600;
-    const valSleepEl = document.getElementById("valSleepScore");
-    if (valSleepEl) valSleepEl.textContent = score;
-    const valSleepDurEl = document.getElementById("valSleepDuration");
-    if (valSleepDurEl) valSleepDurEl.textContent = `${totalSleepHours.toFixed(1)} jam`;
-    const sleepSubEl = document.getElementById("sleepQualitySubtext");
-    if (sleepSubEl) sleepSubEl.textContent = `Status: ${sleepDay.sleep_quality_qualifier || 'Wajar'} • Efisiensi Baik`;
+    // Sleep Score & Dynamic Efficiency (strict date scoping + shared getActualSleepSec)
+    const score = metrics ? metrics.sleepScore : firstFiniteNumber(dayObj.sleep_score);
+    const actualSleepSec = metrics
+        ? metrics.actualSleepSec
+        : (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec ? GarminAnalyticsEngine.getActualSleepSec(dayObj) : null);
+    const eff = metrics
+        ? metrics.sleepEfficiency
+        : (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeSleepEfficiency
+            ? GarminAnalyticsEngine.computeSleepEfficiency(dayObj)
+            : { pct: null, status: "unavailable", label: "Efisiensi Tidak Tersedia" });
 
-    // Heart Rate & VO2 Max
-    const rhr = firstFiniteNumber(latest.resting_hr, 53);
-    const spo2 = firstFiniteNumber(latest.avg_spo2, 95);
+    const valSleepEl = document.getElementById("valSleepScore");
+    if (valSleepEl) {
+        cancelCountUpAnimation(valSleepEl);
+        valSleepEl.textContent = score !== null ? String(Math.round(score)) : "-";
+    }
+    const valSleepDurEl = document.getElementById("valSleepDuration");
+    if (valSleepDurEl) {
+        valSleepDurEl.textContent = (actualSleepSec !== null && actualSleepSec > 0) ? formatSleepHM(actualSleepSec) : "-";
+    }
+    const sleepSubEl = document.getElementById("sleepQualitySubtext");
+    if (sleepSubEl) {
+        if (eff && eff.status === "inconsistent") {
+            sleepSubEl.textContent = `Status: ${eff.label}`;
+        } else if (score !== null) {
+            const qual = (metrics && metrics.sleepQualityQualifier) || dayObj.sleep_quality_qualifier || "Wajar";
+            const effText = (eff && eff.pct !== null) ? `${eff.label} (${eff.pct}%)` : (eff ? eff.label : "Efisiensi Tidak Tersedia");
+            sleepSubEl.textContent = `Status: ${qual} • ${effText}`;
+        } else {
+            sleepSubEl.textContent = `Status: Data Tidur Tidak Tersedia • ${eff ? eff.label : "Efisiensi Tidak Tersedia"}`;
+        }
+    }
+
+    // Heart Rate & SpO2 Harian (explicitly labeled vs SpO2 Tidur in Health Monitor)
+    const rhr = metrics ? metrics.rhr : firstFiniteNumber(dayObj.resting_hr);
+    const spo2Daily = metrics ? metrics.spo2Daily : firstFiniteNumber(dayObj.avg_spo2);
     const valRHREl = document.getElementById("valRHR");
-    if (valRHREl) valRHREl.textContent = rhr;
+    if (valRHREl) {
+        cancelCountUpAnimation(valRHREl);
+        valRHREl.textContent = rhr !== null ? String(Math.round(rhr)) : "-";
+    }
     const rhrSubEl = document.getElementById("rhrSubtext");
-    if (rhrSubEl) rhrSubEl.textContent = `SpO2: ${spo2}% • Sangat Sehat`;
-    if (dashboardData.performance_metrics && dashboardData.performance_metrics.vo2_max_run) {
+    if (rhrSubEl) {
+        rhrSubEl.textContent = spo2Daily !== null
+            ? `SpO2 Harian: ${Math.round(spo2Daily)}% • ${spo2Daily >= 95 ? "Sangat Sehat" : "Pantau Saturasi"}`
+            : "SpO2 Harian: -";
+    }
+    if (dashboardData && dashboardData.performance_metrics && dashboardData.performance_metrics.vo2_max_run) {
         const vo2BadgeEl = document.getElementById("badgeVO2Max");
         if (vo2BadgeEl) vo2BadgeEl.textContent = `VO2 Max ${dashboardData.performance_metrics.vo2_max_run}`;
     }
 
-    // 14-Day Inline KPI Sparklines & 7-Day Deltas
-    renderKPISparklines(history);
+    // 14-Day Inline KPI Sparklines & 7-Day Deltas (window anchored to targetDate)
+    const chronoDesc = Array.isArray(history) ? history : [];
+    const anchorIdx = targetDate ? chronoDesc.findIndex(d => d && d.calendar_date === targetDate) : 0;
+    const anchoredHistory = anchorIdx >= 0 ? chronoDesc.slice(anchorIdx) : chronoDesc;
+    renderKPISparklines(anchoredHistory);
+}
+
+function getWindowSliceEndingAt(dailyHistoryDesc, spanDays, anchorDateStr = null) {
+    const chrono = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.sortChronological)
+        ? GarminAnalyticsEngine.sortChronological(dailyHistoryDesc || [])
+        : [...(dailyHistoryDesc || [])].reverse();
+    if (chrono.length === 0) return [];
+    let endIdx = chrono.length - 1;
+    if (anchorDateStr) {
+        const idx = chrono.findIndex(d => d && d.calendar_date === anchorDateStr);
+        if (idx >= 0) endIdx = idx;
+    }
+    const startIdx = Math.max(0, endIdx - Math.max(1, Number(spanDays) || 30) + 1);
+    return chrono.slice(startIdx, endIdx + 1);
 }
 
 function renderChartsOverview() {
     if (!dashboardData || !dashboardData.daily_history) return;
 
-    const allDays = [...dashboardData.daily_history].reverse(); // Oldest to newest
-    const history = allDays.slice(-currentRange);
+    const activeDate = getActiveCycleDate();
+    const history = getWindowSliceEndingAt(dashboardData.daily_history, currentRange, activeDate);
+    const rangeLabel = (history.length > 0 && history[0].calendar_date && history[history.length - 1].calendar_date)
+        ? DashboardFormatters.formatDateRangeIndo(history[0].calendar_date, history[history.length - 1].calendar_date)
+        : `${currentRange} Hari`;
+
+    const drawerTrendsMeta = document.getElementById("drawerTrendsMeta");
+    if (drawerTrendsMeta) drawerTrendsMeta.textContent = `${currentRange} Hari (${rangeLabel})`;
+    const drawerCorrMeta = document.getElementById("drawerCorrMeta");
+    if (drawerCorrMeta) drawerCorrMeta.textContent = `${currentRange} Hari (${rangeLabel})`;
+    const chartRangeSub = document.getElementById("chartRangeSubtitle");
+    if (chartRangeSub) chartRangeSub.textContent = `Rentang aktif: ${rangeLabel}`;
 
     renderStepsChart(history);
     renderBodyBatteryChart(history);
@@ -1172,7 +1652,10 @@ function buildSleepOfflineSvg(history) {
 
     const durPts = [];
     safeHist.forEach((d, i) => {
-        const sec = svgSafeNum(d && (d.sleeping_seconds != null ? d.sleeping_seconds : d.total_sleep_sec));
+        const rawSec = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec)
+            ? GarminAnalyticsEngine.getActualSleepSec(d)
+            : (d && (d.total_sleep_sec != null ? d.total_sleep_sec : d.sleeping_seconds));
+        const sec = svgSafeNum(rawSec);
         if (sec != null && sec > 0) {
             hasAny = true;
             const hrs = Math.max(0, Math.min(12, sec / 3600));
@@ -1257,7 +1740,10 @@ function buildCorrelationOfflineSvg(history, sleepMode) {
         if (!d) return "";
         let norm = null;
         if (isDur) {
-            const sec = svgSafeNum(d.sleeping_seconds != null ? d.sleeping_seconds : d.total_sleep_sec);
+            const rawSec = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec)
+                ? GarminAnalyticsEngine.getActualSleepSec(d)
+                : (d.total_sleep_sec != null ? d.total_sleep_sec : d.sleeping_seconds);
+            const sec = svgSafeNum(rawSec);
             if (sec != null && sec > 0) norm = Math.max(0, Math.min(100, ((sec / 3600) / 12) * 100));
         } else {
             const sc = svgSafeNum(d.sleep_score);
@@ -1692,7 +2178,9 @@ function renderSleepChart(history) {
     const labels = history.map(d => formatDateLabel(d.calendar_date));
     const scores = history.map(d => d.sleep_score != null ? Number(d.sleep_score) : null);
     const durations = history.map(d => {
-        const sec = d.sleeping_seconds != null ? Number(d.sleeping_seconds) : (d.total_sleep_sec != null ? Number(d.total_sleep_sec) : null);
+        const sec = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec)
+            ? GarminAnalyticsEngine.getActualSleepSec(d)
+            : (d.total_sleep_sec != null ? Number(d.total_sleep_sec) : (d.sleeping_seconds != null ? Number(d.sleeping_seconds) : null));
         return (sec != null && sec > 0) ? Number((sec / 3600).toFixed(1)) : null;
     });
     const compact = isCompactViewport();
@@ -1829,8 +2317,8 @@ function setupRecoveryCorrelation() {
             window.correlationSleepMetric = correlationSleepMode;
 
             if (dashboardData && dashboardData.daily_history) {
-                const allDays = [...dashboardData.daily_history].reverse();
-                const history = allDays.slice(-currentRange);
+                const activeDate = getActiveCycleDate();
+                const history = getWindowSliceEndingAt(dashboardData.daily_history, currentRange, activeDate);
                 renderRecoveryCorrelationChart(history);
             }
         });
@@ -1878,11 +2366,13 @@ function renderRecoveryCorrelationChart(history) {
     const isDurationMode = correlationSleepMode === "duration";
     const sleepLabel = isDurationMode ? "Durasi Tidur (Jam)" : "Skor Tidur (0–100)";
 
-    // Sleep dataset (score 0-100 or duration hours)
+    // Sleep dataset (score 0-100 or actual duration hours)
     const sleepData = history.map(d => {
         if (d.sleep_score === null || d.sleep_score === undefined) return null;
         if (isDurationMode) {
-            const sec = d.sleeping_seconds || d.total_sleep_sec || 0;
+            const sec = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec)
+                ? GarminAnalyticsEngine.getActualSleepSec(d)
+                : (d.total_sleep_sec || d.sleeping_seconds || 0);
             return sec > 0 ? Number((sec / 3600).toFixed(1)) : null;
         }
         return d.sleep_score;
@@ -2061,8 +2551,18 @@ function renderRecoveryCorrelationChart(history) {
 function updateRecoveryInsightCard(history) {
     if (!history || !Array.isArray(history)) return;
 
-    // Filter valid days (skipping incomplete sync days where sleep_score is null)
-    const validDays = history.filter(d => d.sleep_score !== null && d.sleep_score !== undefined && d.body_battery_max !== null && d.body_battery_max !== undefined);
+    const getActualSec = (d) => (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getActualSleepSec)
+        ? GarminAnalyticsEngine.getActualSleepSec(d)
+        : (d && d.total_sleep_sec > 0 ? Number(d.total_sleep_sec) : null);
+
+    // Filter valid days using actual sleep duration + sleep_score + body_battery_max
+    const validDays = history.filter(d => {
+        if (!d) return false;
+        const sec = getActualSec(d);
+        return d.sleep_score !== null && d.sleep_score !== undefined &&
+            d.body_battery_max !== null && d.body_battery_max !== undefined &&
+            sec !== null && sec > 0;
+    });
 
     const badgeElem = document.getElementById("corrBadgeStatus");
     const windowElem = document.getElementById("corrWindowText");
@@ -2076,116 +2576,150 @@ function updateRecoveryInsightCard(history) {
     const deltaRHRElem = document.getElementById("corrRHRDelta");
 
     if (windowElem) {
-        windowElem.textContent = `Analisis ${history.length} Hari`;
+        const firstDt = history[0] && history[0].calendar_date ? history[0].calendar_date : null;
+        const lastDt = history[history.length - 1] && history[history.length - 1].calendar_date ? history[history.length - 1].calendar_date : null;
+        windowElem.textContent = (firstDt && lastDt)
+            ? `Analisis ${history.length} Hari (${DashboardFormatters.formatDateRangeIndo(firstDt, lastDt)})`
+            : `Analisis ${history.length} Hari`;
     }
 
     if (validDays.length === 0) {
         if (badgeElem) badgeElem.textContent = "Data Belum Lengkap";
         if (headlineElem) headlineElem.textContent = "Menunggu Sinkronisasi Data Tidur & Pemulihan";
         if (narrativeElem) narrativeElem.textContent = "Data pemulihan belum cukup untuk menganalisis korelasi fisiologis. Kenakan Garmin saat tidur untuk mencatat metrik.";
-        if (avgSleepElem) avgSleepElem.textContent = "--";
-        if (avgSleepScoreElem) avgSleepScoreElem.textContent = "Skor --";
-        if (avgBBElem) avgBBElem.textContent = "--";
-        if (deltaBBElem) deltaBBElem.textContent = "--";
-        if (avgRHRElem) avgRHRElem.textContent = "--";
-        if (deltaRHRElem) deltaRHRElem.textContent = "--";
+        if (avgSleepElem) avgSleepElem.textContent = "-";
+        if (avgSleepScoreElem) avgSleepScoreElem.textContent = "Skor -";
+        if (avgBBElem) avgBBElem.textContent = "-";
+        if (deltaBBElem) deltaBBElem.textContent = "-";
+        if (avgRHRElem) avgRHRElem.textContent = "-";
+        if (deltaRHRElem) deltaRHRElem.textContent = "-";
         return;
     }
 
     const sleepScores = validDays.map(d => Number(d.sleep_score));
     const bbPeaks = validDays.map(d => Number(d.body_battery_max));
-    const sleepDurationsHours = validDays.map(d => ((d.sleeping_seconds || d.total_sleep_sec || 0) / 3600));
+    const sleepDurationsHours = validDays.map(d => getActualSec(d) / 3600);
     const rhrs = validDays.map(d => Number(d.resting_hr || 0)).filter(v => v > 0);
 
-    // 1. Pearson r correlation
-    const r = calculatePearsonCorrelation(sleepScores, bbPeaks);
-    const rFormatted = (r >= 0 ? "+" : "") + r.toFixed(2);
+    // 1. Pearson r correlation (Sleep Score vs BB Max) & Duration vs BB Max
+    const rScore = calculatePearsonCorrelation(sleepScores, bbPeaks);
+    const rScoreFmt = (rScore >= 0 ? "+" : "") + DashboardFormatters.formatNumber(rScore, 2);
+    const rDur = calculatePearsonCorrelation(sleepDurationsHours, bbPeaks);
+    const rDurFmt = (rDur >= 0 ? "+" : "") + DashboardFormatters.formatNumber(rDur, 2);
 
     if (badgeElem) {
         if (validDays.length < 10) {
-            badgeElem.textContent = `Tren Akut (r = ${rFormatted})`;
-        } else if (r >= 0.35) {
-            badgeElem.textContent = `Korelasi Positif Terbukti (r = ${rFormatted})`;
-        } else if (r >= 0.15) {
-            badgeElem.textContent = `Korelasi Positif Moderat (r = ${rFormatted})`;
-        } else if (r > -0.15) {
-            badgeElem.textContent = `Korelasi Netral (r = ${rFormatted})`;
+            badgeElem.textContent = `Tren Akut (r = ${rScoreFmt})`;
+        } else if (rScore >= 0.35) {
+            badgeElem.textContent = `Korelasi Positif Terbukti (r = ${rScoreFmt})`;
+        } else if (rScore >= 0.15) {
+            badgeElem.textContent = `Korelasi Positif Moderat (r = ${rScoreFmt})`;
+        } else if (rScore > -0.15) {
+            badgeElem.textContent = `Korelasi Netral (r = ${rScoreFmt})`;
         } else {
-            badgeElem.textContent = `Tren Berkebalikan Sementara (r = ${rFormatted})`;
+            badgeElem.textContent = `Tren Berkebalikan (r = ${rScoreFmt})`;
         }
     }
 
-    // 2. Average metrics
-    const avgHours = sleepDurationsHours.reduce((sum, h) => sum + h, 0) / (sleepDurationsHours.length || 1);
-    const avgScore = Math.round(sleepScores.reduce((sum, s) => sum + s, 0) / (sleepScores.length || 1));
-    const avgBB = (bbPeaks.reduce((sum, b) => sum + b, 0) / (bbPeaks.length || 1)).toFixed(1);
-    const avgRHR = rhrs.length > 0 ? Math.round(rhrs.reduce((sum, hr) => sum + hr, 0) / rhrs.length) : 54;
+    // 2. Average metrics (actual sleep duration)
+    const avgHours = sleepDurationsHours.reduce((sum, h) => sum + h, 0) / sleepDurationsHours.length;
+    const avgScore = Math.round(sleepScores.reduce((sum, s) => sum + s, 0) / sleepScores.length);
+    const avgBBNum = bbPeaks.reduce((sum, b) => sum + b, 0) / bbPeaks.length;
+    const avgBB = DashboardFormatters.formatNumber(avgBBNum, 1);
+    const avgRHR = rhrs.length > 0 ? Math.round(rhrs.reduce((sum, hr) => sum + hr, 0) / rhrs.length) : null;
 
-    // 3. High Sleep (>= 7h) vs Low Sleep (< 5.5h) recovery contrast
-    const highSleepDays = validDays.filter(d => ((d.sleeping_seconds || d.total_sleep_sec || 0) / 3600) >= 7.0);
-    const lowSleepDays = validDays.filter(d => ((d.sleeping_seconds || d.total_sleep_sec || 0) / 3600) < 5.5);
-
-    let avgBBHigh = 0;
-    if (highSleepDays.length > 0) {
-        avgBBHigh = highSleepDays.reduce((sum, d) => sum + (d.body_battery_max || 0), 0) / highSleepDays.length;
+    // 3. OLS linear regression slope of (actualSleepHours, bbMax)
+    const mx = avgHours;
+    const my = bbPeaks.reduce((s, v) => s + v, 0) / bbPeaks.length;
+    let cov = 0;
+    let varX = 0;
+    for (let i = 0; i < sleepDurationsHours.length; i++) {
+        const dx = sleepDurationsHours[i] - mx;
+        cov += dx * (bbPeaks[i] - my);
+        varX += dx * dx;
     }
-    let avgBBLow = 0;
-    if (lowSleepDays.length > 0) {
-        avgBBLow = lowSleepDays.reduce((sum, d) => sum + (d.body_battery_max || 0), 0) / lowSleepDays.length;
-    }
+    const slopePerHour = varX > 0 ? (cov / varX) : 0;
+    const slopeSign = slopePerHour >= 0 ? "+" : "";
+    const slopeFmt = `${slopeSign}${DashboardFormatters.formatNumber(slopePerHour, 1)}`;
 
-    let deltaBB = 0;
+    // 4. Empirical bucket comparison (zero hardcoded fallbacks)
+    const highSleepDays = validDays.filter(d => (getActualSec(d) / 3600) >= 7.0);
+    const midOrHighDays = validDays.filter(d => (getActualSec(d) / 3600) >= 5.5);
+    const lowSleepDays = validDays.filter(d => (getActualSec(d) / 3600) < 5.5);
+
+    let upperBucket = null;
+    let upperLabel = "";
+    let lowerBucket = null;
+    let lowerLabel = "";
+
     if (highSleepDays.length > 0 && lowSleepDays.length > 0) {
-        deltaBB = Math.round(avgBBHigh - avgBBLow);
-    } else {
-        deltaBB = 15; // baseline historical contrast
+        upperBucket = highSleepDays;
+        upperLabel = ">= 7,0 jam";
+        lowerBucket = lowSleepDays;
+        lowerLabel = "< 5,5 jam";
+    } else if (midOrHighDays.length > 0 && lowSleepDays.length > 0) {
+        upperBucket = midOrHighDays;
+        upperLabel = ">= 5,5 jam";
+        lowerBucket = lowSleepDays;
+        lowerLabel = "< 5,5 jam";
     }
 
-    let avgRHRHigh = 0;
-    if (highSleepDays.length > 0) {
-        const hrs = highSleepDays.map(d => d.resting_hr || 0).filter(v => v > 0);
-        if (hrs.length > 0) avgRHRHigh = hrs.reduce((sum, v) => sum + v, 0) / hrs.length;
-    }
-    let avgRHRLow = 0;
-    if (lowSleepDays.length > 0) {
-        const hrs = lowSleepDays.map(d => d.resting_hr || 0).filter(v => v > 0);
-        if (hrs.length > 0) avgRHRLow = hrs.reduce((sum, v) => sum + v, 0) / hrs.length;
-    }
-    let deltaRHR = (avgRHRLow > 0 && avgRHRHigh > 0) ? Math.round(avgRHRHigh - avgRHRLow) : -2;
+    let deltaBB = null;
+    let avgBBUpper = null;
+    let avgBBLower = null;
+    let deltaRHR = null;
 
-    // 4. Recharge efficiency rate (~9.9 BB points/hr)
-    let totalCharged = 0;
-    let totalSleepSec = 0;
-    validDays.forEach(d => {
-        if (d.body_battery_charged) totalCharged += d.body_battery_charged;
-        if (d.sleeping_seconds || d.total_sleep_sec) totalSleepSec += (d.sleeping_seconds || d.total_sleep_sec);
-    });
-    let rechargeRate = totalSleepSec > 0 ? (totalCharged / (totalSleepSec / 3600)) : 9.9;
-    const rechargeFormatted = rechargeRate.toFixed(1);
+    if (upperBucket && lowerBucket) {
+        avgBBUpper = upperBucket.reduce((s, d) => s + Number(d.body_battery_max), 0) / upperBucket.length;
+        avgBBLower = lowerBucket.reduce((s, d) => s + Number(d.body_battery_max), 0) / lowerBucket.length;
+        deltaBB = Math.round(avgBBUpper - avgBBLower);
 
-    // Populate editorial headlines and narrative
+        const rhrUpper = upperBucket.map(d => Number(d.resting_hr || 0)).filter(v => v > 0);
+        const rhrLower = lowerBucket.map(d => Number(d.resting_hr || 0)).filter(v => v > 0);
+        if (rhrUpper.length > 0 && rhrLower.length > 0) {
+            const mUpper = rhrUpper.reduce((s, v) => s + v, 0) / rhrUpper.length;
+            const mLower = rhrLower.reduce((s, v) => s + v, 0) / rhrLower.length;
+            deltaRHR = Math.round(mUpper - mLower);
+        }
+    }
+
     if (headlineElem) {
-        const deltaText = deltaBB > 0 ? `+${deltaBB}` : `${deltaBB}`;
-        headlineElem.textContent = `Tidur Berkualitas Tinggi Konsisten Mendongkrak Body Battery Pagi (${deltaText} Poin)`;
+        if (deltaBB !== null) {
+            const deltaText = deltaBB > 0 ? `+${deltaBB}` : `${deltaBB}`;
+            headlineElem.textContent = deltaBB >= 0
+                ? `Tidur Lebih Panjang Konsisten Mendongkrak Body Battery Pagi (${deltaText} Poin)`
+                : `Tren Body Battery Pagi terhadap Durasi Tidur Aktual (${deltaText} Poin)`;
+        } else {
+            headlineElem.textContent = `Hubungan Durasi Tidur Aktual vs Body Battery Pagi (${slopeFmt} poin/jam)`;
+        }
     }
 
     if (narrativeElem) {
-        const highText = avgBBHigh > 0 ? avgBBHigh.toFixed(1) : "71.6";
-        const lowText = avgBBLow > 0 ? avgBBLow.toFixed(1) : "56.4";
-        narrativeElem.textContent = `Data membuktikan bahwa malam dengan durasi tidur di atas 7 jam dan skor efisiensi tinggi menghasilkan puncak Body Battery rata-rata ${highText}, dibandingkan hanya ${lowText} saat tidur di bawah 5.5 jam. Setiap 1 jam tidur berkualitas menambah sekitar +${rechargeFormatted} poin energi pemulihan.`;
+        if (upperBucket && lowerBucket) {
+            const deltaSign = deltaBB > 0 ? "+" : "";
+            const no7hNote = highSleepDays.length === 0 ? " (0 malam >= 7,0 jam)" : "";
+            narrativeElem.textContent = `Pada ${validDays.length} malam dengan data lengkap${no7hNote}, tidur ${upperLabel} (n=${upperBucket.length}) menghasilkan puncak Body Battery rata-rata ${DashboardFormatters.formatNumber(avgBBUpper, 1)}, dibandingkan ${DashboardFormatters.formatNumber(avgBBLower, 1)} saat tidur ${lowerLabel} (n=${lowerBucket.length}; selisih ${deltaSign}${deltaBB} poin). Regresi linear mencatat kemiringan ${slopeFmt} poin/jam tidur aktual (r = ${rDurFmt}).`;
+        } else {
+            narrativeElem.textContent = `Pada ${validDays.length} malam dengan data lengkap, regresi linear mencatat perubahan ${slopeFmt} poin Body Battery per jam tidur aktual (r = ${rDurFmt}), dengan rata-rata Body Battery puncak ${avgBB}.`;
+        }
     }
 
-    if (avgSleepElem) avgSleepElem.textContent = `${avgHours.toFixed(1)} Jam`;
+    if (avgSleepElem) avgSleepElem.textContent = DashboardFormatters.formatDuration(Math.round(avgHours * 3600), "compact");
     if (avgSleepScoreElem) avgSleepScoreElem.textContent = `Skor ${avgScore}`;
-    if (avgBBElem) avgBBElem.textContent = `${avgBB}`;
+    if (avgBBElem) avgBBElem.textContent = avgBB;
     if (deltaBBElem) {
-        const deltaText = deltaBB > 0 ? `+${deltaBB}` : `${deltaBB}`;
-        deltaBBElem.textContent = `${deltaText} Poin Efek Tidur`;
+        if (deltaBB !== null) {
+            const deltaText = deltaBB > 0 ? `+${deltaBB}` : `${deltaBB}`;
+            deltaBBElem.textContent = `${deltaText} Poin Efek Tidur`;
+        } else {
+            deltaBBElem.textContent = `${slopeFmt} poin/jam`;
+        }
     }
-    if (avgRHRElem) avgRHRElem.textContent = `${avgRHR} BPM`;
+    if (avgRHRElem) avgRHRElem.textContent = avgRHR !== null ? `${avgRHR} BPM` : "-";
     if (deltaRHRElem) {
-        const rhrText = deltaRHR < 0 ? `${deltaRHR}` : `-2`;
-        deltaRHRElem.textContent = `${rhrText} BPM saat Tidur Nyenyak`;
+        deltaRHRElem.textContent = deltaRHR !== null
+            ? `${deltaRHR > 0 ? "+" : ""}${deltaRHR} BPM (${upperLabel})`
+            : "Data bucket belum cukup";
     }
 }
 
@@ -2260,23 +2794,23 @@ function renderActivities() {
         const typeSvgMap = ACTIVITY_TYPE_SVG;
         const iconSvg = typeSvgMap[a.activity_type] || `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>`;
         const typeBadge = typeLabels[a.activity_type] || a.activity_type;
-        const distKm = a.distance_m ? (a.distance_m / 1000).toFixed(2) + " km" : "--";
-        const durMin = a.duration_sec ? (a.duration_sec / 60).toFixed(0) + " mnt" : "--";
-        const avgHr = a.avg_hr ? escapeHtml(a.avg_hr) + " bpm" : "--";
-        const cal = (a.calories != null && Number(a.calories) > 0) ? Math.round(Number(a.calories)) + " kcal" : "--";
+        const distKm = a.distance_m ? `${DashboardFormatters.formatNumber(a.distance_m / 1000, 2)} km` : "-";
+        const durMin = a.duration_sec ? DashboardFormatters.formatDuration(a.duration_sec, "compact") : "-";
+        const avgHr = a.avg_hr ? `${DashboardFormatters.formatNumber(Math.round(a.avg_hr), 0)} bpm` : "-";
+        const cal = (a.calories != null && Number(a.calories) > 0) ? `${DashboardFormatters.formatNumber(Math.round(a.calories), 0)} kcal` : "-";
         const isSelected = selectedCompareActivityIds.includes(String(a.activity_id));
         const cardSelectedClass = isSelected ? " is-comparing" : "";
         const safeId = escapeHtml(a.activity_id);
         const safeName = escapeHtml(a.activity_name || "Aktivitas");
         const safeAriaLabel = escapeHtml(`Lihat detail ${a.activity_name || typeBadge}`);
         const safeTypeBadge = escapeHtml(typeBadge);
-        const safeTime = escapeHtml(a.start_time_local || a.calendar_date);
+        const safeTime = escapeHtml(formatActivityDateTime(a.start_time_local, a.calendar_date));
         const safeLoc = a.location_name ? `• ${escapeHtml(a.location_name)}` : "";
         let strainBadgeHtml = "";
         if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.computeActivityStrainSummary === "function") {
             const stSum = GarminAnalyticsEngine.computeActivityStrainSummary(a, null, dashboardData ? dashboardData.hr_zones_profile : null);
             const stTone = toneClassFromToken(stSum.colorToken);
-            strainBadgeHtml = `<span class="act-strain-badge ${stTone}" title="WHOOP Session Strain: ${escapeHtml(stSum.strainLevel)}">${stSum.sessionStrain.toFixed(1)} Strain</span>`;
+            strainBadgeHtml = `<span class="act-strain-badge ${stTone}" title="Estimasi Session Strain: ${escapeHtml(stSum.strainLevel)}">${DashboardFormatters.formatNumber(stSum.sessionStrain, 1)} Strain</span>`;
         }
 
         return `
@@ -2598,9 +3132,9 @@ function populateActivityModalData(a) {
     const distEl = document.getElementById("modalValDistance");
     if (distEl) {
         if (a.distance_m && a.distance_m > 0) {
-            distEl.textContent = (a.distance_m / 1000).toFixed(2) + " km";
+            distEl.textContent = `${DashboardFormatters.formatNumber(a.distance_m / 1000, 2)} km`;
         } else {
-            distEl.textContent = "--";
+            distEl.textContent = "-";
         }
     }
 
@@ -2621,15 +3155,15 @@ function populateActivityModalData(a) {
     if (strainEl) {
         if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.computeActivityStrainSummary === "function") {
             const stSum = GarminAnalyticsEngine.computeActivityStrainSummary(a, null, dashboardData ? dashboardData.hr_zones_profile : null);
-            strainEl.textContent = `${stSum.sessionStrain.toFixed(1)} (${stSum.strainLevel})`;
+            strainEl.textContent = `${DashboardFormatters.formatNumber(stSum.sessionStrain, 1)} (${stSum.strainLevel})`;
         } else {
-            strainEl.textContent = "--";
+            strainEl.textContent = "-";
         }
     }
 
     const calEl = document.getElementById("modalValCalories");
     if (calEl) {
-        calEl.textContent = a.calories && a.calories > 0 ? Math.round(a.calories) + " kcal" : "--";
+        calEl.textContent = a.calories && a.calories > 0 ? `${DashboardFormatters.formatNumber(Math.round(a.calories), 0)} kcal` : "-";
     }
 
     // 3. Heart Rate & Elevation Section
@@ -2648,7 +3182,7 @@ function populateActivityModalData(a) {
         maxHrEl.textContent = a.max_hr ? a.max_hr : "--";
     }
 
-    renderModalHRZoneBar(a.avg_hr, a.max_hr);
+    renderModalHRZoneBar(a, dashboardData ? dashboardData.hr_zones_profile : null);
 
     const elevEl = document.getElementById("modalValElevation");
     if (elevEl) {
@@ -2683,7 +3217,7 @@ function populateActivityModalData(a) {
     const barAerobicEl = document.getElementById("modalBarAerobicTE");
     const hintAerobicEl = document.getElementById("modalHintAerobicTE");
     if (valAerobicEl) {
-        valAerobicEl.textContent = aerobicScore.toFixed(1) + " / 5.0";
+        valAerobicEl.textContent = `${DashboardFormatters.formatNumber(aerobicScore, 1)} / 5,0`;
     }
     const aerobicPct = Math.min(100, Math.max(0, (aerobicScore / 5.0) * 100));
     if (hintAerobicEl) {
@@ -2694,7 +3228,7 @@ function populateActivityModalData(a) {
     const barAnaerobicEl = document.getElementById("modalBarAnaerobicTE");
     const hintAnaerobicEl = document.getElementById("modalHintAnaerobicTE");
     if (valAnaerobicEl) {
-        valAnaerobicEl.textContent = anaerobicScore.toFixed(1) + " / 5.0";
+        valAnaerobicEl.textContent = `${DashboardFormatters.formatNumber(anaerobicScore, 1)} / 5,0`;
     }
     const anaerobicPct = Math.min(100, Math.max(0, (anaerobicScore / 5.0) * 100));
     if (hintAnaerobicEl) {
@@ -2736,6 +3270,9 @@ function populateActivityModalData(a) {
     if (teDescEl) {
         teDescEl.textContent = teInterpretation.description;
     }
+
+    // 5. Goal-Based Session Evaluation (P2-3)
+    renderActivityGoalEvaluation(a, null);
 }
 
 // -----------------------------------------------------------------------------
@@ -2743,34 +3280,19 @@ function populateActivityModalData(a) {
 // -----------------------------------------------------------------------------
 
 function formatActivityDateTime(localStr, calDate) {
-    if (!localStr && !calDate) return "--";
+    if (!localStr && !calDate) return "-";
     const str = localStr || calDate;
-    const match = str.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
-    if (!match) return str;
-    const year = match[1];
-    const monthIdx = parseInt(match[2], 10) - 1;
-    const day = match[3];
-    const hour = match[4];
-    const minute = match[5];
-    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
-    const monthName = months[monthIdx] || match[2];
-    if (hour !== undefined && minute !== undefined) {
-        return `${day} ${monthName} ${year}, ${hour}:${minute} WIB`;
+    const datePart = DashboardFormatters.formatDateIndo(str);
+    const hasTime = /(?:T|\s)\d{1,2}[:.]\d{2}/.test(String(str));
+    if (hasTime) {
+        const timePart = DashboardFormatters.formatTime24(str);
+        return `${datePart}, ${timePart}`;
     }
-    return `${day} ${monthName} ${year}`;
+    return datePart;
 }
 
 function formatDuration(sec) {
-    if (!sec || isNaN(sec) || sec <= 0) return "--";
-    const totalSec = Math.round(sec);
-    const hrs = Math.floor(totalSec / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-
-    if (hrs > 0) {
-        return `${hrs}j ${mins}m ${secs}s`;
-    }
-    return `${mins}m ${secs}s`;
+    return DashboardFormatters.formatDuration(sec, "hms");
 }
 
 function formatPaceOrSpeed(a) {
@@ -2783,7 +3305,7 @@ function formatPaceOrSpeed(a) {
         }
         return {
             label: "Kecepatan Rata-rata",
-            value: speedKmh ? speedKmh.toFixed(1) + " km/jam" : "--"
+            value: speedKmh ? `${DashboardFormatters.formatNumber(speedKmh, 1)} km/jam` : "-"
         };
     }
 
@@ -2920,86 +3442,66 @@ function renderAICoachIntelligence() {
     if (!dashboardData) return;
 
     const days = Array.isArray(dashboardData.daily_history) ? dashboardData.daily_history : [];
-    const acts = Array.isArray(dashboardData.activities) ? dashboardData.activities : [];
-    const days30 = days.slice(0, 30);
+    const activeDate = (typeof selectedCycleDate === "string" && selectedCycleDate)
+        ? selectedCycleDate
+        : (latestAnalyticsResult && latestAnalyticsResult.latestDate ? latestAnalyticsResult.latestDate : null);
 
-    let totalSleepSec = 0;
-    let sleepCount = 0;
-    let totalSleepScore = 0;
-    let sleepScoreCount = 0;
-    let totalStress = 0;
-    let stressCount = 0;
+    const hasEngine = typeof GarminAnalyticsEngine !== "undefined";
+    const dayMetrics = (hasEngine && GarminAnalyticsEngine.getMetricsForDate)
+        ? GarminAnalyticsEngine.getMetricsForDate(activeDate, dashboardData, latestAnalyticsResult)
+        : null;
+    const rolling30 = (hasEngine && GarminAnalyticsEngine.getRollingMetrics)
+        ? GarminAnalyticsEngine.getRollingMetrics(30, activeDate, dashboardData)
+        : null;
+    const targets = (hasEngine && GarminAnalyticsEngine.getPerformanceTargets)
+        ? GarminAnalyticsEngine.getPerformanceTargets(dashboardData)
+        : { fiveKLabel: "Sub-25 menit", vigorousMinutesTarget: 75, vigorousDaysTarget: 3, sleepHoursTarget: 7.5 };
 
-    days30.forEach(d => {
-        if (!d) return;
-        const sec = d.sleeping_seconds != null ? Number(d.sleeping_seconds) : (d.total_sleep_sec != null ? Number(d.total_sleep_sec) : 0);
-        if (sec > 0 && Number.isFinite(sec)) {
-            totalSleepSec += sec;
-            sleepCount++;
-        }
-        if (d.sleep_score != null && Number.isFinite(Number(d.sleep_score))) {
-            totalSleepScore += Number(d.sleep_score);
-            sleepScoreCount++;
-        }
-        if (d.avg_stress != null && Number.isFinite(Number(d.avg_stress)) && Number(d.avg_stress) > 0) {
-            totalStress += Number(d.avg_stress);
-            stressCount++;
-        }
-    });
+    const minSteps = rolling30 ? rolling30.minSteps : null;
+    const maxSteps = rolling30 ? rolling30.maxSteps : null;
+    const avgSleepHoursNum = rolling30 ? rolling30.avgActualSleepHours : null;
+    const avgSleepHoursStr = avgSleepHoursNum !== null ? DashboardFormatters.formatNumber(avgSleepHoursNum, 1) : null;
+    const avgSleepScore = rolling30 ? rolling30.avgSleepScore : null;
+    const avgStress = rolling30 ? rolling30.avgStress : null;
 
-    const stepVals = days
-        .slice(0, 90)
-        .map(d => (d && d.total_steps != null && Number(d.total_steps) > 0) ? Number(d.total_steps) : null)
-        .filter(v => v !== null);
-    const minSteps = stepVals.length > 0 ? Math.min(...stepVals) : null;
-    const maxSteps = stepVals.length > 0 ? Math.max(...stepVals) : null;
-
-    const avgSleepHoursNum = sleepCount > 0 ? (totalSleepSec / sleepCount / 3600) : null;
-    const avgSleepHoursStr = avgSleepHoursNum !== null ? avgSleepHoursNum.toFixed(1) : null;
-    const avgSleepScore = sleepScoreCount > 0 ? Math.round(totalSleepScore / sleepScoreCount) : null;
-    const avgStress = stressCount > 0 ? Math.round(totalStress / stressCount) : null;
-
+    const avgSleepLabel = document.getElementById("avgSleepHoursLabel");
+    if (avgSleepLabel && rolling30 && rolling30.dateRangeLabel) {
+        avgSleepLabel.textContent = `Rata-rata Tidur (${rolling30.dateRangeLabel})`;
+    }
     const avgSleepElem = document.getElementById("avgSleepHoursStat");
-    if (avgSleepElem) avgSleepElem.textContent = avgSleepHoursStr !== null ? `${avgSleepHoursStr} Jam` : "--";
+    if (avgSleepElem) {
+        avgSleepElem.textContent = avgSleepHoursNum !== null
+            ? DashboardFormatters.formatDuration(Math.round(avgSleepHoursNum * 3600), "compact")
+            : "-";
+    }
 
     const sleepBadge = document.getElementById("sleepQualityBadge");
     if (sleepBadge) {
         if (avgSleepHoursNum === null) {
-            sleepBadge.textContent = "--";
+            sleepBadge.textContent = "-";
             sleepBadge.className = "q-status status-warning";
         } else if (avgSleepHoursNum >= 7.5) {
             sleepBadge.textContent = "Target Tercapai";
             sleepBadge.className = "q-status status-success";
         } else {
-            const deficit = Math.max(0.1, 7.5 - avgSleepHoursNum).toFixed(1);
-            sleepBadge.textContent = `Perlu +${deficit} Jam`;
+            const deficit = Math.max(0.1, 7.5 - avgSleepHoursNum);
+            sleepBadge.textContent = `Perlu +${DashboardFormatters.formatNumber(deficit, 1)} jam`;
             sleepBadge.className = "q-status status-warning";
         }
     }
 
-    const perf = dashboardData.performance_metrics || {};
-    const fageDetails = (perf.details && perf.details.fitness_age) ? perf.details.fitness_age : {};
-    const comp = fageDetails.components || {};
-    const vMin = (comp.vigorousMinutesAvg && comp.vigorousMinutesAvg.value != null && Number.isFinite(Number(comp.vigorousMinutesAvg.value)))
-        ? Math.round(Number(comp.vigorousMinutesAvg.value))
-        : null;
-    const vTarget = (comp.vigorousMinutesAvg && comp.vigorousMinutesAvg.targetValue != null)
-        ? Math.round(Number(comp.vigorousMinutesAvg.targetValue))
-        : 75;
-    const vDays = (comp.vigorousDaysAvg && comp.vigorousDaysAvg.value != null && Number.isFinite(Number(comp.vigorousDaysAvg.value)))
-        ? Number(comp.vigorousDaysAvg.value).toFixed(1)
-        : null;
-    const vDaysTarget = (comp.vigorousDaysAvg && comp.vigorousDaysAvg.targetValue != null)
-        ? Math.round(Number(comp.vigorousDaysAvg.targetValue))
-        : 3;
+    const vMin = rolling30 ? rolling30.vigorousMinutesAvg : null;
+    const vTarget = rolling30 ? rolling30.vigorousMinutesTarget : targets.vigorousMinutesTarget;
+    const vDays = rolling30 && rolling30.vigorousDaysAvg !== null ? DashboardFormatters.formatNumber(rolling30.vigorousDaysAvg, 1) : null;
+    const vDaysTarget = rolling30 ? rolling30.vigorousDaysTarget : targets.vigorousDaysTarget;
 
     const vElem = document.getElementById("vigorousMinStat");
-    if (vElem) vElem.textContent = vMin !== null ? `${vMin} Min / Mgg` : "--";
+    if (vElem) vElem.textContent = vMin !== null ? `${vMin} Min / Mgg` : "-";
 
     const vBadge = document.getElementById("vigorousTargetBadge");
     if (vBadge) {
         if (vMin === null) {
-            vBadge.textContent = "--";
+            vBadge.textContent = "-";
             vBadge.className = "q-status status-warning";
         } else if (vMin >= vTarget) {
             vBadge.textContent = "Target Tercapai";
@@ -3010,14 +3512,14 @@ function renderAICoachIntelligence() {
         }
     }
 
-    const vo2Val = (perf.vo2_max_run != null && Number.isFinite(Number(perf.vo2_max_run))) ? Number(perf.vo2_max_run) : null;
+    const vo2Val = rolling30 ? rolling30.vo2MaxRun : null;
     const vo2Elem = document.getElementById("vo2MaxStat");
-    if (vo2Elem) vo2Elem.textContent = vo2Val !== null ? `${vo2Val.toFixed(1)} ml/kg/min` : "--";
+    if (vo2Elem) vo2Elem.textContent = vo2Val !== null ? `${DashboardFormatters.formatNumber(Number(vo2Val), 1)} ml/kg/min` : "-";
 
     const vo2Badge = document.getElementById("vo2CategoryBadge");
     if (vo2Badge) {
         if (vo2Val === null) {
-            vo2Badge.textContent = "--";
+            vo2Badge.textContent = "-";
             vo2Badge.className = "q-status status-warning";
         } else if (vo2Val >= 52) {
             vo2Badge.textContent = "Kategori Unggul";
@@ -3031,24 +3533,16 @@ function renderAICoachIntelligence() {
         }
     }
 
-    const latestDay = days.find(d => d && (d.total_steps !== null || d.resting_hr !== null)) || days[0] || null;
-    const sleepDay = days.find(d => d && d.sleep_score !== null && d.sleep_score !== undefined) || latestDay;
-    const rhrDay = days.find(d => d && d.resting_hr !== null && d.resting_hr !== undefined) || latestDay;
-    const latestRhr = rhrDay && rhrDay.resting_hr != null ? Number(rhrDay.resting_hr) : null;
-
+    const latestRhr = dayMetrics ? dayMetrics.rhr : null;
     const rhrStatEl = document.getElementById("rhrStat");
     if (rhrStatEl) {
-        if (latestRhr !== null && !isNaN(latestRhr)) {
-            rhrStatEl.textContent = `${Math.round(latestRhr)} BPM`;
-        } else {
-            rhrStatEl.textContent = "--";
-        }
+        rhrStatEl.textContent = (latestRhr !== null && !isNaN(latestRhr)) ? `${Math.round(latestRhr)} BPM` : "-";
     }
 
     const rhrBadge = document.getElementById("rhrStatusBadge");
     if (rhrBadge) {
         if (latestRhr === null || isNaN(latestRhr)) {
-            rhrBadge.textContent = "--";
+            rhrBadge.textContent = "-";
             rhrBadge.className = "q-status status-warning";
         } else if (latestRhr <= 58) {
             rhrBadge.textContent = "Sangat Sehat";
@@ -3062,75 +3556,69 @@ function renderAICoachIntelligence() {
         }
     }
 
-    // Dynamic Readiness Score [0, 100] with 76 null fallback
-    const clampScore = (v) => Math.max(0, Math.min(100, v));
-    const sleepVal = sleepDay && sleepDay.sleep_score != null ? Number(sleepDay.sleep_score) : null;
-    const bbRaw = latestDay
-        ? (latestDay.body_battery_max != null ? latestDay.body_battery_max : latestDay.body_battery_latest)
-        : null;
-    const bbVal = bbRaw != null ? Number(bbRaw) : null;
+    const engineRec = (dayMetrics && dayMetrics.recovery)
+        ? dayMetrics.recovery
+        : ((latestAnalyticsResult && latestAnalyticsResult.recovery && latestAnalyticsResult.recovery.latest)
+            ? latestAnalyticsResult.recovery.latest
+            : null);
 
-    let readiness = 76;
-    const engineRecLatest = (latestAnalyticsResult && latestAnalyticsResult.recovery && latestAnalyticsResult.recovery.latest)
-        ? latestAnalyticsResult.recovery.latest
-        : null;
-    if (days.length > 0 && engineRecLatest && engineRecLatest.score !== null && engineRecLatest.score !== undefined && Number.isFinite(Number(engineRecLatest.score))) {
-        readiness = clampScore(Math.round(Number(engineRecLatest.score)));
-    } else if (days.length > 0 && !(sleepVal === null && bbVal === null && latestRhr === null)) {
-        const sleepComp = sleepVal !== null && !isNaN(sleepVal) ? clampScore(sleepVal) : 60;
-        const bbComp = bbVal !== null && !isNaN(bbVal) ? clampScore(bbVal) : 60;
-        const rhrComp = latestRhr !== null && !isNaN(latestRhr)
-            ? clampScore(Math.round(100 - (latestRhr - 45) * 2.5))
-            : 80;
-        readiness = clampScore(Math.round(0.40 * sleepComp + 0.35 * bbComp + 0.25 * rhrComp));
+    let readiness = null;
+    if (engineRec && engineRec.score !== null && engineRec.score !== undefined && Number.isFinite(Number(engineRec.score))) {
+        readiness = Math.max(0, Math.min(100, Math.round(Number(engineRec.score))));
+    } else if (days.length === 0) {
+        readiness = 76;
     }
 
     const readinessEl = document.getElementById("readinessScoreVal") || document.getElementById("readinessScore");
     if (readinessEl) {
-        if (readinessEl.dataset) readinessEl.dataset.target = String(readiness);
-        readinessEl.textContent = String(readiness);
+        cancelCountUpAnimation(readinessEl);
+        if (readiness !== null) {
+            if (readinessEl.dataset) readinessEl.dataset.target = String(readiness);
+            readinessEl.textContent = String(readiness);
+        } else {
+            if (readinessEl.dataset) readinessEl.dataset.target = "";
+            readinessEl.textContent = "-";
+        }
     }
 
+    const readinessTone = getScoreTone(readiness);
     const readinessRingEl = document.getElementById("readinessRing");
-    if (readinessRingEl && readinessRingEl.style && engineRecLatest && engineRecLatest.zone) {
-        const zHex = engineRecLatest.zone.colorToken
-            ? hexFromColorToken(engineRecLatest.zone.colorToken)
-            : (isWhoopDarkTheme() ? getThemePalette().pine : (engineRecLatest.zone.hex || "#135e42"));
+    if (readinessRingEl && readinessRingEl.style) {
+        const zHex = hexFromColorToken(readinessTone.hexToken);
         readinessRingEl.style.borderTopColor = zHex;
         readinessRingEl.style.borderRightColor = zHex;
     }
 
     const readinessBadge = document.getElementById("readinessBadge");
     if (readinessBadge) {
-        if (engineRecLatest && engineRecLatest.zone && engineRecLatest.score !== null) {
-            readinessBadge.textContent = engineRecLatest.zone.label;
-            if (readinessBadge.classList) {
-                readinessBadge.classList.remove("tone-pine", "tone-ochre", "tone-oxblood", "tone-fjord");
-                readinessBadge.classList.add(`tone-${engineRecLatest.zone.zone || "pine"}`);
-            }
-        } else if (readiness >= 80) {
-            readinessBadge.textContent = "Kondisi Prima: Siap Latihan Intensif";
-        } else if (readiness >= 60) {
-            readinessBadge.textContent = "Kondisi Baik: Adaptasi Aktif";
+        readinessBadge.classList.remove("tone-pine", "tone-ochre", "tone-oxblood", "tone-fjord");
+        readinessBadge.classList.add(readinessTone.cssClass);
+        if (readiness === null || (engineRec && engineRec.score === null)) {
+            readinessBadge.textContent = "Data Tidak Lengkap";
+        } else if (engineRec && engineRec.zone && engineRec.score !== null) {
+            readinessBadge.textContent = engineRec.zone.label;
         } else {
-            readinessBadge.textContent = "Prioritaskan Pemulihan & Tidur";
+            readinessBadge.textContent = readinessTone.label;
         }
     }
 
     const readinessDateEl = document.getElementById("readinessDate");
     if (readinessDateEl) {
-        readinessDateEl.textContent = (latestDay && latestDay.calendar_date)
-            ? `Analisis ${formatDateIndo(latestDay.calendar_date)}`
+        const displayDate = (dayMetrics && dayMetrics.dateStr) ? dayMetrics.dateStr : activeDate;
+        readinessDateEl.textContent = displayDate
+            ? `Siklus ${DashboardFormatters.formatDateIndo(displayDate)}`
             : "Menunggu Data Sinkronisasi";
     }
 
-    const liveFageInt = perf.fitness_age != null && Number.isFinite(Number(perf.fitness_age))
-        ? Math.round(Number(perf.fitness_age))
+    const liveFageInt = (rolling30 && rolling30.fitnessAge !== null && Number.isFinite(Number(rolling30.fitnessAge)))
+        ? Math.round(Number(rolling30.fitnessAge))
         : null;
     const verdictTitleEl = document.getElementById("verdictTitle");
     if (verdictTitleEl) {
         if (days.length === 0) {
             verdictTitleEl.textContent = "Menunggu Data Telemetri Harian Garmin";
+        } else if (readiness === null) {
+            verdictTitleEl.textContent = "Data Pemulihan Tanggal Terpilih Belum Lengkap";
         } else if (readiness >= 80) {
             verdictTitleEl.textContent = "Kesiapan Optimal, Maksimalkan Stimulus Aerobik & Kekuatan";
         } else if (readiness >= 60) {
@@ -3145,61 +3633,79 @@ function renderAICoachIntelligence() {
         if (days.length === 0) {
             verdictDescEl.textContent = "Belum ada catatan riwayat harian yang tersinkronisasi untuk menyusun rekomendasi AI Coach.";
         } else {
-            const rhrText = latestRhr !== null && !isNaN(latestRhr) ? `${Math.round(latestRhr)} bpm` : "--";
-            const fageText = liveFageInt !== null ? `${liveFageInt} tahun` : "--";
-            const sleepText = avgSleepHoursStr !== null ? `${avgSleepHoursStr} jam` : "--";
-            const vigText = vMin !== null ? `${vMin} menit/minggu` : "--";
-            verdictDescEl.textContent = `Resting Heart Rate tercatat di ${rhrText} dengan Fitness Age ${fageText}. Rata-rata tidur 30 hari berada di ${sleepText} dan intensitas vigorous ${vigText}; jaga konsistensi tidur di atas 7 jam untuk mendongkrak Body Battery pagi.`;
+            const rhrText = latestRhr !== null && !isNaN(latestRhr) ? `${Math.round(latestRhr)} bpm` : "-";
+            const fageText = liveFageInt !== null ? `${liveFageInt} tahun` : "-";
+            const sleepText = avgSleepHoursStr !== null ? `${avgSleepHoursStr} jam` : "-";
+            const vigText = vMin !== null ? `${vMin} menit/minggu` : "-";
+            verdictDescEl.textContent = `Resting Heart Rate tercatat di ${rhrText} dengan Fitness Age ${fageText}. Rata-rata tidur aktual 30 hari berada di ${sleepText} dan intensitas vigorous ${vigText}; jaga konsistensi tidur di atas 7 jam untuk mendongkrak Body Battery pagi.`;
         }
     }
 
     const simStressHintEl = document.getElementById("simStressAvgHint");
     if (simStressHintEl) {
-        simStressHintEl.textContent = avgStress !== null ? `25 (Rata-rata Anda: ${avgStress})` : "25 (Rata-rata Anda: --)";
+        const rangeLabel = rolling30 && rolling30.dateRangeLabel ? rolling30.dateRangeLabel : "30 Hari";
+        simStressHintEl.textContent = avgStress !== null
+            ? `25 (Rata-rata Stres 30 Hari (${rangeLabel}): ${avgStress})`
+            : "25 (Rata-rata Stres 30 Hari: -)";
     }
 
-    // Dynamic Diagnostic Cards
+    // Dynamic Diagnostic Cards (single source of truth via getRollingMetrics)
     const diagSleepMetric = document.getElementById("diagSleepMetric");
     if (diagSleepMetric) {
         if (avgSleepScore !== null) {
-            const qual = avgSleepScore >= 75 ? "Baik" : (avgSleepScore >= 60 ? "Fair" : "Fair/Poor");
+            const qual = avgSleepScore >= 75 ? "Baik" : (avgSleepScore >= 60 ? "Wajar" : "Kurang/Rendah");
             diagSleepMetric.textContent = `Rata-rata Skor: ${avgSleepScore} (${qual})`;
         } else {
-            diagSleepMetric.textContent = "Rata-rata Skor: --";
+            diagSleepMetric.textContent = "Rata-rata Skor: -";
         }
     }
     const diagSleepAvg = document.getElementById("diagSleepAvg");
     if (diagSleepAvg) {
-        diagSleepAvg.textContent = avgSleepHoursStr !== null ? `${avgSleepHoursStr} Jam (Target: 7.5 Jam)` : "--";
+        diagSleepAvg.textContent = avgSleepHoursStr !== null ? `${avgSleepHoursStr} Jam (Target: 7,5 Jam)` : "-";
     }
 
     const diagStepsMetric = document.getElementById("diagStepsMetric");
     if (diagStepsMetric) {
         diagStepsMetric.textContent = (minSteps !== null && maxSteps !== null)
             ? `Variansi: ${minSteps.toLocaleString("id-ID")} s/d ${maxSteps.toLocaleString("id-ID")}`
-            : "Variansi: --";
+            : "Variansi: -";
     }
     const diagStepsRange = document.getElementById("diagStepsRange");
     if (diagStepsRange) {
         diagStepsRange.textContent = (minSteps !== null && maxSteps !== null)
             ? `${minSteps.toLocaleString("id-ID")} - ${maxSteps.toLocaleString("id-ID")} langkah`
-            : "--";
+            : "-";
+    }
+    const diagStepsPeak = document.getElementById("diagStepsPeak");
+    if (diagStepsPeak) {
+        diagStepsPeak.textContent = maxSteps !== null
+            ? `${maxSteps.toLocaleString("id-ID")} langkah${rolling30 && rolling30.maxStepsDate ? ` (${formatDateIndo(rolling30.maxStepsDate)})` : ""}`
+            : "-";
+    }
+    const diagStepsBody = document.getElementById("diagStepsBody");
+    if (diagStepsBody && minSteps !== null && maxSteps !== null) {
+        diagStepsBody.innerHTML = `Terjadi fluktuasi langkah non-olahraga dalam 90 hari terakhir: hari aktif mencapai hingga <strong>${escapeHtml(maxSteps.toLocaleString("id-ID"))} langkah</strong>, sementara hari rendah turun ke <strong>${escapeHtml(minSteps.toLocaleString("id-ID"))} langkah</strong>. Variasi lebar ini membuat metabolisme basal dan pencapaian target harian kurang konsisten.`;
     }
 
     const diagVigorousMetric = document.getElementById("diagVigorousMetric");
     if (diagVigorousMetric) {
-        diagVigorousMetric.textContent = vMin !== null ? `${vMin} Menit / ${vTarget} Menit` : "--";
+        diagVigorousMetric.textContent = vMin !== null ? `${vMin} Menit / ${vTarget} Menit` : "-";
     }
     const diagVigorousDays = document.getElementById("diagVigorousDays");
     if (diagVigorousDays) {
-        diagVigorousDays.textContent = vDays !== null ? `${vDays} hari (Target: ${vDaysTarget} hari)` : "--";
+        diagVigorousDays.textContent = vDays !== null ? `${vDays} hari (Target: ${vDaysTarget} hari)` : "-";
+    }
+    const diagVigorousMinutes = document.getElementById("diagVigorousMinutes");
+    if (diagVigorousMinutes) {
+        diagVigorousMinutes.textContent = vMin !== null ? `${vMin} min (Target: ${vTarget} min)` : "-";
+    }
+    const diagVigorousBody = document.getElementById("diagVigorousBody");
+    if (diagVigorousBody && vMin !== null && vDays !== null) {
+        diagVigorousBody.innerHTML = `Data <em>Fitness Age</em> Garmin Anda mencatat rata-rata hari berolahraga intensif <strong>${escapeHtml(vDays)} hari/minggu</strong> dengan total <strong>${escapeHtml(String(vMin))} menit intensif/minggu</strong>. Garmin merekomendasikan minimal <strong>${escapeHtml(String(vDaysTarget))} hari dan ${escapeHtml(String(vTarget))} menit/minggu</strong> untuk mendorong VO2 Max lebih tinggi.`;
     }
 
-    const runActs = acts.filter(a => a && a.activity_type === "running");
-    const runDists = runActs.map(a => Number(a.distance_m) || 0).filter(v => v > 0);
-    const runHrs = runActs.map(a => Number(a.avg_hr) || 0).filter(v => v > 0);
-    const longestRunKm = runDists.length > 0 ? (Math.max(...runDists) / 1000) : null;
-    const avgRunHr = runHrs.length > 0 ? Math.round(runHrs.reduce((s, v) => s + v, 0) / runHrs.length) : null;
+    const longestRunKm = rolling30 ? rolling30.longestRunKm : null;
+    const avgRunHr = rolling30 ? rolling30.avgRunHr : null;
 
     const diagRunMetric = document.getElementById("diagRunMetric");
     if (diagRunMetric) {
@@ -3207,7 +3713,17 @@ function renderAICoachIntelligence() {
     }
     const diagRunLongest = document.getElementById("diagRunLongest");
     if (diagRunLongest) {
-        diagRunLongest.textContent = longestRunKm !== null ? `${longestRunKm.toFixed(2)} KM` : "--";
+        diagRunLongest.textContent = longestRunKm !== null ? `${DashboardFormatters.formatNumber(longestRunKm, 2)} KM` : "-";
+    }
+    const diagRunBody = document.getElementById("diagRunBody");
+    if (diagRunBody) {
+        const longestText = longestRunKm !== null ? `${DashboardFormatters.formatNumber(longestRunKm, 2)} km` : "-";
+        const hrText = avgRunHr !== null ? `${avgRunHr} BPM` : "-";
+        diagRunBody.innerHTML = `Sesi lari Anda mencatat jarak terpanjang <strong>${escapeHtml(longestText)}</strong> dengan rata-rata HR <strong>${escapeHtml(hrText)}</strong>. Untuk menembus target 5K <span id="diag5kTargetTab2">${escapeHtml(targets.fiveKLabel)}</span> dan menjaga daya tahan, perbanyak porsi lari santai di Zona 2 (&lt; 136 BPM) untuk membangun fondasi aerobik.`;
+    }
+    const diag5kTargetTab2 = document.getElementById("diag5kTargetTab2");
+    if (diag5kTargetTab2) {
+        diag5kTargetTab2.textContent = targets.fiveKLabel;
     }
 
     applyDiagnosticFilter(diagnosticFilterMode);
@@ -3233,22 +3749,53 @@ function renderPerformanceTab() {
         ? Number(perf.achievable_fitness_age)
         : (fageDetails.achievableFitnessAge != null ? Number(fageDetails.achievableFitnessAge) : null);
     const bmiVal = comp.bmi && comp.bmi.value != null && Number.isFinite(Number(comp.bmi.value))
-        ? Number(comp.bmi.value).toFixed(1)
+        ? DashboardFormatters.formatNumber(Number(comp.bmi.value), 1)
         : null;
     const compRhr = comp.rhr && comp.rhr.value != null && Number.isFinite(Number(comp.rhr.value))
         ? Math.round(Number(comp.rhr.value))
         : (latestRhrDay && latestRhrDay.resting_hr != null ? Math.round(Number(latestRhrDay.resting_hr)) : null);
 
     const fageElem = document.getElementById("perfFitnessAge");
-    if (fageElem) fageElem.textContent = fageInt !== null ? String(fageInt) : "--";
+    if (fageElem) {
+        cancelCountUpAnimation(fageElem);
+        fageElem.textContent = fageInt !== null ? String(fageInt) : "-";
+    }
     const headerFage = document.getElementById("headerFitnessAge");
-    if (headerFage) headerFage.textContent = fageInt !== null ? `Fitness Age ${fageInt} th` : "Fitness Age --";
+    if (headerFage) {
+        headerFage.textContent = fageInt !== null ? `Usia Kebugaran ${fageInt} tahun` : "Usia Kebugaran -";
+        syncOverflowMobileControls();
+    }
 
     const vo2Elem = document.getElementById("perfVO2Max");
-    if (vo2Elem) vo2Elem.textContent = perf.vo2_max_run != null ? Number(perf.vo2_max_run).toFixed(1) : "--";
+    if (vo2Elem) {
+        cancelCountUpAnimation(vo2Elem);
+        vo2Elem.textContent = perf.vo2_max_run != null ? DashboardFormatters.formatNumber(Number(perf.vo2_max_run), 1) : "-";
+    }
 
     const potElem = document.getElementById("perfPotentialAge");
-    if (potElem) potElem.textContent = potentialAge !== null ? potentialAge.toFixed(1) : "--";
+    if (potElem) potElem.textContent = potentialAge !== null ? DashboardFormatters.formatNumber(potentialAge, 1) : "-";
+
+    const potSubEl = document.getElementById("perfPotentialAgeSub");
+    if (potSubEl) {
+        if (fageInt !== null && potentialAge !== null) {
+            const potInt = Math.round(potentialAge);
+            if (fageInt <= potInt) {
+                potSubEl.textContent = "Tercapai Maksimal";
+            } else {
+                potSubEl.textContent = `Selisih ${fageInt - potInt} tahun menuju potensi optimal`;
+            }
+        } else {
+            potSubEl.textContent = "Menunggu Data Usia Kebugaran";
+        }
+    }
+
+    const targets = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.getPerformanceTargets)
+        ? GarminAnalyticsEngine.getPerformanceTargets(dashboardData)
+        : { fiveKLabel: "Sub-25 menit" };
+    const pred5KTargetEl = document.getElementById("pred5KTarget");
+    if (pred5KTargetEl) {
+        pred5KTargetEl.textContent = `Target Progresif: ${targets.fiveKLabel}`;
+    }
 
     const heroHeadingEl = document.getElementById("perfHeroHeading") || document.querySelector("#tab-performance .hero-heading");
     if (heroHeadingEl) {
@@ -3326,25 +3873,36 @@ function renderPerformanceTab() {
     const prsContainer = document.getElementById("prsGrid");
     const prsList = Array.isArray(dashboardData.personal_records) ? dashboardData.personal_records : [];
     const activityIdsSet = new Set((dashboardData.activities || []).map(a => String(a.activity_id)));
+    const computedGoalStreak = (typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeStepGoalStreak)
+        ? GarminAnalyticsEngine.computeStepGoalStreak(days, null, null)
+        : { current: 0, longest: 0 };
     if (prsContainer) {
         if (prsList.length === 0) {
             prsContainer.innerHTML = `<div class="section-subtitle">Belum ada catatan Personal Record tersimpan.</div>`;
         } else {
             prsContainer.innerHTML = prsList.map(pr => {
                 let displayVal = pr.formatted_value || pr.value;
-                if (pr.pr_type_name && pr.pr_type_name.includes("Lari") && !pr.pr_type_name.includes("Jarak")) {
+                let noteSuffix = "";
+                const prName = pr.pr_type_name || "";
+                if (prName.includes("Streak")) {
+                    const apiVal = Math.round(Number(pr.value) || 0);
+                    if (prName.includes("Goal Harian") && apiVal === 0 && computedGoalStreak.longest > 0) {
+                        displayVal = `${computedGoalStreak.longest} hari`;
+                        noteSuffix = "Terhitung 90 hari (Garmin API: 0)";
+                    } else {
+                        displayVal = apiVal + " hari";
+                    }
+                } else if (prName.includes("Lari") && !prName.includes("Jarak")) {
                     displayVal = fmtTime(Math.round(pr.value));
-                } else if (pr.pr_type_name && pr.pr_type_name.includes("Jarak")) {
-                    displayVal = (pr.value / 1000).toFixed(2) + " km";
-                } else if (pr.pr_type_name && pr.pr_type_name.includes("Langkah")) {
+                } else if (prName.includes("Jarak")) {
+                    displayVal = DashboardFormatters.formatNumber(pr.value / 1000, 2) + " km";
+                } else if (prName.includes("Langkah")) {
                     displayVal = Math.round(pr.value).toLocaleString("id-ID") + " langkah";
-                } else if (pr.pr_type_name && pr.pr_type_name.includes("Streak")) {
-                    displayVal = Math.round(pr.value) + " hari";
-                } else if (pr.pr_type_name && pr.pr_type_name.includes("Elevasi")) {
+                } else if (prName.includes("Elevasi")) {
                     displayVal = (pr.value != null && !isNaN(Number(pr.value))) ? Math.round(Number(pr.value)) + " m" : "--";
                 }
 
-                const dt = pr.pr_date ? new Date(pr.pr_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
+                const dt = pr.pr_date ? DashboardFormatters.formatDateIndo(pr.pr_date) : "";
                 const actIdStr = (pr.activity_id != null && Number(pr.activity_id) > 0) ? String(pr.activity_id) : "";
                 const isLinked = Boolean(actIdStr && activityIdsSet.has(actIdStr));
                 const clickableAttrs = isLinked
@@ -3353,15 +3911,16 @@ function renderPerformanceTab() {
                 const actionHintHtml = isLinked
                     ? `<div class="pr-action-hint"><span>Lihat Detail Sesi</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>`
                     : "";
+                const extraMeta = noteSuffix ? ` • ${noteSuffix}` : (pr.activity_name ? ` • ${pr.activity_name}` : "");
 
                 return `
                 <div class="pr-card${isLinked ? " is-clickable" : ""}"${clickableAttrs}>
                     <div class="pr-title">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7.5"/><path d="M14 14.66V17c0 .55.45 1 1 1h1.5"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                        <span>${escapeHtml(pr.pr_type_name || "Personal Record")}</span>
+                        <span>${escapeHtml(prName || "Personal Record")}</span>
                     </div>
                     <div class="pr-value">${escapeHtml(displayVal)}</div>
-                    <div class="pr-date">${escapeHtml(dt)} ${pr.activity_name ? "• " + escapeHtml(pr.activity_name) : ""}</div>
+                    <div class="pr-date">${escapeHtml(dt)}${escapeHtml(extraMeta)}</div>
                     ${actionHintHtml}
                 </div>
                 `;
@@ -3410,13 +3969,14 @@ function renderPerformanceTab() {
             badgesContainer.innerHTML = `<div class="section-subtitle">Belum ada badge pencapaian tersimpan.</div>`;
         } else {
             badgesContainer.innerHTML = badgesList.map(b => {
-                const dt = b.earned_date ? new Date(b.earned_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
+                const dt = b.earned_date ? DashboardFormatters.formatDateIndo(b.earned_date) : "";
+                const normalizedName = DashboardFormatters.normalizeBadgeName(b.badge_name || "Achievement");
                 return `
                 <div class="badge-item badge-card">
                     <div class="badge-top">
                         <span class="badge-title">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
-                            <span>${escapeHtml(b.badge_name || "Achievement")}</span>
+                            <span>${escapeHtml(normalizedName)}</span>
                         </span>
                         <span class="badge-pts">+${escapeHtml(b.badge_points || 1)} pt</span>
                     </div>
@@ -3493,19 +4053,7 @@ function setupSpotlightAndTilt() {
 // =============================================================================
 
 function formatDateIndo(dateStr) {
-    if (!dateStr) return "";
-    try {
-        const parts = dateStr.split("-");
-        if (parts.length === 3) {
-            const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-            const mIdx = parseInt(parts[1], 10) - 1;
-            const day = parseInt(parts[2], 10);
-            return `${day} ${months[mIdx] || parts[1]} ${parts[0]}`;
-        }
-        return dateStr;
-    } catch (e) {
-        return dateStr;
-    }
+    return DashboardFormatters.formatDateIndo(dateStr);
 }
 
 function calculateStreaks(history, predicate) {
@@ -3513,10 +4061,10 @@ function calculateStreaks(history, predicate) {
         return { current: 0, longest: 0 };
     }
 
+    // Strict anchor at history[0]: do NOT skip a failed anchor day
     let current = 0;
-    const startIdx = predicate(history[0]) ? 0 : (history[1] && predicate(history[1]) ? 1 : -1);
-    if (startIdx >= 0) {
-        for (let i = startIdx; i < history.length; i++) {
+    if (predicate(history[0])) {
+        for (let i = 0; i < history.length; i++) {
             if (predicate(history[i])) {
                 current++;
             } else {
@@ -3737,32 +4285,49 @@ function openKpiDrilldown(type, scrollTo = true) {
     if (headingEl) headingEl.textContent = config.heading;
 
     const history = (dashboardData && dashboardData.daily_history) ? dashboardData.daily_history : [];
+    const activeDate = getActiveCycleDate();
+    const w7Chrono = getWindowSliceEndingAt(history, 7, activeDate);
+    const w30Chrono = getWindowSliceEndingAt(history, 30, activeDate);
+    const anchoredDesc = activeDate
+        ? (() => {
+            const idx = history.findIndex(d => d && d.calendar_date === activeDate);
+            return idx >= 0 ? history.slice(idx) : history;
+        })()
+        : history;
 
-    // Calculate 7-day average
-    const w7 = history.slice(0, 7);
-    const vals7 = w7.map(config.getValue).filter(v => v !== null && v !== undefined && !isNaN(v));
+    // Calculate 7-day average (anchored to activeDate)
+    const vals7 = w7Chrono.map(config.getValue).filter(v => v !== null && v !== undefined && !isNaN(v));
     const avg7 = vals7.length > 0 ? (vals7.reduce((s, v) => s + v, 0) / vals7.length) : 0;
 
-    // Calculate 30-day average
-    const w30 = history.slice(0, 30);
-    const vals30 = w30.map(config.getValue).filter(v => v !== null && v !== undefined && !isNaN(v));
+    // Calculate 30-day average (anchored to activeDate)
+    const vals30 = w30Chrono.map(config.getValue).filter(v => v !== null && v !== undefined && !isNaN(v));
     const avg30 = vals30.length > 0 ? (vals30.reduce((s, v) => s + v, 0) / vals30.length) : 0;
 
     // Delta calculation
-    const delta = avg7 - avg30;
     const deltaPct = avg30 > 0 ? ((avg7 - avg30) / avg30) * 100 : 0;
     const sign = deltaPct >= 0 ? "+" : "";
-    const deltaFormatted = `${sign}${deltaPct.toFixed(1)}%`;
+    const deltaFormatted = `${sign}${DashboardFormatters.formatNumber(deltaPct, 1)}%`;
+
+    // Explicit date ranges on 7-day & 30-day summaries
+    const range7Str = (w7Chrono.length > 0 && w7Chrono[0].calendar_date && w7Chrono[w7Chrono.length - 1].calendar_date)
+        ? DashboardFormatters.formatDateRangeIndo(w7Chrono[0].calendar_date, w7Chrono[w7Chrono.length - 1].calendar_date)
+        : "7 hari";
+    const range30Str = (w30Chrono.length > 0 && w30Chrono[0].calendar_date && w30Chrono[w30Chrono.length - 1].calendar_date)
+        ? DashboardFormatters.formatDateRangeIndo(w30Chrono[0].calendar_date, w30Chrono[w30Chrono.length - 1].calendar_date)
+        : "30 hari";
 
     // Populate Stats Cards
     const avg7El = document.getElementById("kpiAvg7");
     const avg7UnitEl = document.getElementById("kpiAvg7Unit");
+    const avg7SubEl = document.getElementById("kpiAvg7Sub");
     if (avg7El) avg7El.textContent = config.formatVal(avg7);
     if (avg7UnitEl) avg7UnitEl.textContent = config.unit;
+    if (avg7SubEl) avg7SubEl.textContent = `Rentang ${range7Str}`;
 
     const avg30El = document.getElementById("kpiAvg30");
     const avg30UnitEl = document.getElementById("kpiAvg30Unit");
     const deltaEl = document.getElementById("kpiAvgDelta");
+    const deltaDescEl = document.getElementById("kpiAvgDeltaDesc");
     if (avg30El) avg30El.textContent = config.formatVal(avg30);
     if (avg30UnitEl) avg30UnitEl.textContent = config.unit;
     if (deltaEl) {
@@ -3770,6 +4335,7 @@ function openKpiDrilldown(type, scrollTo = true) {
         const isGood = config.higherIsBetter ? (deltaPct >= 0) : (deltaPct <= 0);
         deltaEl.className = `drilldown-delta-badge ${isGood ? 'badge-up' : 'badge-down'}`;
     }
+    if (deltaDescEl) deltaDescEl.textContent = `dibanding rata-rata 30 hari (${range30Str})`;
 
     // Personal Best
     const pb = config.findPB(history);
@@ -3782,8 +4348,15 @@ function openKpiDrilldown(type, scrollTo = true) {
     if (pbUnitEl) pbUnitEl.textContent = config.unit;
     if (pbDateEl) pbDateEl.textContent = pb.date;
 
-    // Streaks
-    const streaks = calculateStreaks(history, d => config.predicate(d, config.defaultTarget));
+    // Streaks (unified computeStepGoalStreak for steps; strict anchor for others)
+    const anchorDate = activeDate || (history[0] && history[0].calendar_date ? history[0].calendar_date : null);
+    const streaks = (type === "steps" && typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeStepGoalStreak)
+        ? GarminAnalyticsEngine.computeStepGoalStreak(history, null, anchorDate)
+        : calculateStreaks(anchoredDesc, d => config.predicate(d, config.defaultTarget));
+    const streakLabelEl = document.getElementById("kpiStreakLabel");
+    if (streakLabelEl) {
+        streakLabelEl.textContent = type === "steps" ? "Streak Goal Harian" : "Streak Target";
+    }
     const curStreakEl = document.getElementById("kpiCurrentStreak");
     const longStreakEl = document.getElementById("kpiLongestStreak");
     if (curStreakEl) curStreakEl.textContent = streaks.current;
@@ -3795,7 +4368,8 @@ function openKpiDrilldown(type, scrollTo = true) {
         slider.min = config.min;
         slider.max = config.max;
         slider.step = config.step;
-        const initVal = (type === "steps" && history[0] && history[0].step_goal) ? history[0].step_goal : config.defaultTarget;
+        const activeRow = anchoredDesc[0] || history[0] || {};
+        const initVal = (type === "steps" && activeRow.step_goal) ? activeRow.step_goal : config.defaultTarget;
         slider.value = initVal;
         currentKpiTargetVal = initVal;
 
@@ -3809,7 +4383,7 @@ function openKpiDrilldown(type, scrollTo = true) {
         const targetUnitEl = document.getElementById("kpiSimulatedTargetUnit");
         if (targetUnitEl) targetUnitEl.textContent = config.targetUnit;
 
-        updateKpiSimulator(type, initVal);
+        updateKpiSimulator(type, initVal, false);
     }
 
     if (scrollTo && typeof panel.scrollIntoView === "function") {
@@ -3827,7 +4401,7 @@ function closeKpiDrilldown() {
     });
 }
 
-function updateKpiSimulator(type, targetVal) {
+function updateKpiSimulator(type, targetVal, isUserSimulation = true) {
     const config = KPI_CONFIGS[type];
     if (!config) return;
 
@@ -3840,8 +4414,9 @@ function updateKpiSimulator(type, targetVal) {
     }
 
     const history = (dashboardData && dashboardData.daily_history) ? dashboardData.daily_history : [];
-    const N = Math.min(30, history.length);
-    const subHistory = history.slice(0, N);
+    const activeDate = getActiveCycleDate();
+    const subHistory = getWindowSliceEndingAt(history, 30, activeDate);
+    const N = subHistory.length;
     const hits = subHistory.filter(d => config.predicate(d, numTarget)).length;
     const hitPct = N > 0 ? Math.round((hits / N) * 100) : 0;
 
@@ -3850,8 +4425,8 @@ function updateKpiSimulator(type, targetVal) {
         hitRateEl.textContent = `${hits} / ${N} hari (${hitPct}%)`;
     }
 
-    // Today's live progress
-    const latestDay = history[0] || {};
+    // Active cycle day's live progress
+    const latestDay = (activeDate ? history.find(d => d && d.calendar_date === activeDate) : null) || history[0] || {};
     let todayVal = config.getValue(latestDay);
     if (todayVal === null || todayVal === undefined || isNaN(todayVal)) {
         todayVal = 0;
@@ -3884,8 +4459,23 @@ function updateKpiSimulator(type, targetVal) {
         progFillEl.style.width = `${progressPct}%`;
     }
 
-    // Dynamic streak update when slider changes
-    const streaks = calculateStreaks(history, d => config.predicate(d, numTarget));
+    // Dynamic streak update when slider changes (distinguish daily goal vs simulated target)
+    const anchoredDesc = activeDate
+        ? (() => {
+            const idx = history.findIndex(d => d && d.calendar_date === activeDate);
+            return idx >= 0 ? history.slice(idx) : history;
+        })()
+        : history;
+    const anchorDate = activeDate || (history[0] && history[0].calendar_date ? history[0].calendar_date : null);
+    const streaks = (type === "steps" && typeof GarminAnalyticsEngine !== "undefined" && GarminAnalyticsEngine.computeStepGoalStreak)
+        ? GarminAnalyticsEngine.computeStepGoalStreak(history, isUserSimulation ? numTarget : null, anchorDate)
+        : calculateStreaks(anchoredDesc, d => config.predicate(d, numTarget));
+    const streakLabelEl = document.getElementById("kpiStreakLabel");
+    if (streakLabelEl) {
+        streakLabelEl.textContent = type === "steps"
+            ? (isUserSimulation ? "Streak Target Simulasi" : "Streak Goal Harian")
+            : "Streak Target";
+    }
     const curStreakEl = document.getElementById("kpiCurrentStreak");
     const longStreakEl = document.getElementById("kpiLongestStreak");
     if (curStreakEl) curStreakEl.textContent = streaks.current;
@@ -4114,9 +4704,9 @@ function renderComparePanel() {
     const metrics = [
         {
             name: "Jarak Tempuh",
-            val1Str: dist1 > 0 ? `${dist1.toFixed(2)} km` : "--",
-            val2Str: dist2 > 0 ? `${dist2.toFixed(2)} km` : "--",
-            deltaStr: Math.abs(deltaDist) > 0.01 ? `${deltaDist > 0 ? '+' : ''}${deltaDist.toFixed(2)} km` : "0.00 km (Seri)",
+            val1Str: dist1 > 0 ? `${DashboardFormatters.formatNumber(dist1, 2)} km` : "--",
+            val2Str: dist2 > 0 ? `${DashboardFormatters.formatNumber(dist2, 2)} km` : "--",
+            deltaStr: Math.abs(deltaDist) > 0.01 ? `${deltaDist > 0 ? '+' : ''}${DashboardFormatters.formatNumber(deltaDist, 2)} km` : "0,00 km (Seri)",
             winner: Math.abs(deltaDist) <= 0.01 ? 0 : (deltaDist > 0 ? 1 : 2)
         },
         {
@@ -4128,8 +4718,8 @@ function renderComparePanel() {
         },
         {
             name: "Pace / Laju",
-            val1Str: pace1 > 0 ? formatPacePerKm(pace1) : (act1.avg_speed_mps ? `${(act1.avg_speed_mps * 3.6).toFixed(1)} km/j` : "--"),
-            val2Str: pace2 > 0 ? formatPacePerKm(pace2) : (act2.avg_speed_mps ? `${(act2.avg_speed_mps * 3.6).toFixed(1)} km/j` : "--"),
+            val1Str: pace1 > 0 ? formatPacePerKm(pace1) : (act1.avg_speed_mps ? `${DashboardFormatters.formatNumber(act1.avg_speed_mps * 3.6, 1)} km/j` : "--"),
+            val2Str: pace2 > 0 ? formatPacePerKm(pace2) : (act2.avg_speed_mps ? `${DashboardFormatters.formatNumber(act2.avg_speed_mps * 3.6, 1)} km/j` : "--"),
             deltaStr: (pace1 > 0 && pace2 > 0) ? `${Math.abs(Math.round(pace1 - pace2))} dtk/km ${pace1 < pace2 ? 'lebih cepat' : (pace1 > pace2 ? 'lebih lambat' : '(Seri)')}` : "--",
             winner: (pace1 > 0 && pace2 > 0) ? (pace1 === pace2 ? 0 : (pace1 < pace2 ? 1 : 2)) : 0
         },
@@ -4156,16 +4746,16 @@ function renderComparePanel() {
         },
         {
             name: "Aerobic Training Effect",
-            val1Str: aero1.toFixed(1),
-            val2Str: aero2.toFixed(1),
-            deltaStr: `${aero1 - aero2 > 0 ? '+' : ''}${(aero1 - aero2).toFixed(1)} poin`,
+            val1Str: DashboardFormatters.formatNumber(aero1, 1),
+            val2Str: DashboardFormatters.formatNumber(aero2, 1),
+            deltaStr: `${aero1 - aero2 > 0 ? '+' : ''}${DashboardFormatters.formatNumber(aero1 - aero2, 1)} poin`,
             winner: aero1 === aero2 ? 0 : (aero1 > aero2 ? 1 : 2)
         },
         {
             name: "Anaerobic Training Effect",
-            val1Str: anaero1.toFixed(1),
-            val2Str: anaero2.toFixed(1),
-            deltaStr: `${anaero1 - anaero2 > 0 ? '+' : ''}${(anaero1 - anaero2).toFixed(1)} poin`,
+            val1Str: DashboardFormatters.formatNumber(anaero1, 1),
+            val2Str: DashboardFormatters.formatNumber(anaero2, 1),
+            deltaStr: `${anaero1 - anaero2 > 0 ? '+' : ''}${DashboardFormatters.formatNumber(anaero1 - anaero2, 1)} poin`,
             winner: anaero1 === anaero2 ? 0 : (anaero1 > anaero2 ? 1 : 2)
         }
     ];
@@ -4200,8 +4790,8 @@ function renderComparePanel() {
     const safeType2 = escapeHtml(type2);
     const safeName1 = escapeHtml(act1.activity_name || "Aktivitas 1");
     const safeName2 = escapeHtml(act2.activity_name || "Aktivitas 2");
-    const safeDate1 = escapeHtml(act1.start_time_local || act1.calendar_date);
-    const safeDate2 = escapeHtml(act2.start_time_local || act2.calendar_date);
+    const safeDate1 = escapeHtml(formatActivityDateTime(act1.start_time_local, act1.calendar_date));
+    const safeDate2 = escapeHtml(formatActivityDateTime(act2.start_time_local, act2.calendar_date));
     const safeThName1 = escapeHtml(act1.activity_name || "Sesi 1");
     const safeThName2 = escapeHtml(act2.activity_name || "Sesi 2");
 
@@ -4281,7 +4871,7 @@ function setupWhatIfSimulator() {
     if (sleepSlider) {
         sleepSlider.addEventListener("input", () => {
             const valEl = document.getElementById("simSleepHoursVal");
-            if (valEl) valEl.textContent = `${parseFloat(sleepSlider.value).toFixed(1)} Jam`;
+            if (valEl) valEl.textContent = `${DashboardFormatters.formatNumber(parseFloat(sleepSlider.value), 1)} Jam`;
             recalculateWhatIfSimulator();
         });
     }
@@ -4322,7 +4912,7 @@ function recalculateWhatIfSimulator() {
     const bbDescEl = document.getElementById("simBBDescription");
     if (bbDescEl) {
         const chargedPts = Math.max(0, projectedBB - 18);
-        bbDescEl.textContent = `Pengisian energi +${chargedPts} poin (laju ${rechargeRate.toFixed(1)} pt/jam). ${projectedBB >= 80 ? 'Cadangan melimpah untuk aktivitas penuh.' : (projectedBB >= 60 ? 'Kapasitas energi memadai untuk hari kerja normal.' : 'Cadangan terbatas, hindari kelelahan berlebih.')}`;
+        bbDescEl.textContent = `Pengisian energi +${chargedPts} poin (laju ${DashboardFormatters.formatNumber(rechargeRate, 1)} pt/jam). ${projectedBB >= 80 ? 'Cadangan melimpah untuk aktivitas penuh.' : (projectedBB >= 60 ? 'Kapasitas energi memadai untuk hari kerja normal.' : 'Cadangan terbatas, hindari kelelahan berlebih.')}`;
     }
 
     const rValEl = document.getElementById("simProjectedReadiness");
@@ -4338,24 +4928,24 @@ function recalculateWhatIfSimulator() {
 
     const verdictEl = document.getElementById("simCoachingVerdict");
     if (verdictEl) {
+        const tone = getScoreTone(projectedReadiness);
         let badgeClass = "badge-good";
-        let verdictText = "Baik: Rekomendasi Lari Aerobik Zona 2";
+        let verdictText = "Moderat: Batasi ke Jalan Santai / Mobility";
 
-        if (projectedReadiness >= 85) {
-            badgeClass = "badge-optimal";
-            verdictText = "Optimal: Siap Latihan Intensif & Long Run";
-        } else if (projectedReadiness >= 70) {
-            badgeClass = "badge-good";
-            verdictText = "Baik: Rekomendasi Lari Aerobik Zona 2";
-        } else if (projectedReadiness >= 50) {
+        if (tone.zone === "pine") {
+            badgeClass = projectedReadiness >= 85 ? "badge-optimal" : "badge-good";
+            verdictText = projectedReadiness >= 85
+                ? "Optimal: Siap Latihan Intensif & Long Run"
+                : "Optimal: Rekomendasi Lari Aerobik Zona 2";
+        } else if (tone.zone === "ochre") {
             badgeClass = "badge-moderate";
             verdictText = "Moderat: Batasi ke Jalan Santai / Mobility";
         } else {
             badgeClass = "badge-critical";
-            verdictText = "Kritis: Istirahat Penuh & Prioritas Tidur";
+            verdictText = "Rendah: Istirahat Penuh & Prioritas Tidur";
         }
 
-        verdictEl.className = `sim-verdict-badge ${badgeClass}`;
+        verdictEl.className = `sim-verdict-badge ${badgeClass} ${tone.cssClass}`;
         verdictEl.innerHTML = `<span class="verdict-dot"></span><span class="verdict-text">${verdictText}</span>`;
     }
 }
@@ -4646,7 +5236,7 @@ function renderKPISparklines(history) {
             color: pal.terracotta,
             higherIsBetter: true,
             mode: "diff",
-            unit: " vs 7h",
+            unit: " vs 7 hari lalu",
             extract: (d) => {
                 if (!d) return null;
                 const raw = d.body_battery_max !== null && d.body_battery_max !== undefined ? d.body_battery_max : d.body_battery_latest;
@@ -4660,7 +5250,7 @@ function renderKPISparklines(history) {
             color: pal.fjord,
             higherIsBetter: true,
             mode: "diff",
-            unit: " vs 7h",
+            unit: " vs 7 hari lalu",
             extract: (d) => d && d.sleep_score !== null && d.sleep_score !== undefined && !isNaN(Number(d.sleep_score)) ? Number(d.sleep_score) : null
         },
         {
@@ -4754,7 +5344,7 @@ function renderSingleSparkline(cfg, last14Days) {
                 return;
             }
             const pct = Math.round(((avgRecent - avgPrior) / avgPrior) * 100);
-            deltaEl.textContent = `${pct >= 0 ? "+" : ""}${pct}% vs 7h lalu`;
+            deltaEl.textContent = `${pct >= 0 ? "+" : ""}${pct}% dibanding rata-rata 7 hari`;
             if (deltaEl.classList) {
                 deltaEl.classList.add(pct >= 0 ? "delta-up" : "delta-down");
             }
@@ -4785,8 +5375,7 @@ function setupBodyBatteryModeToggle() {
             if (pill.classList) pill.classList.add("active");
             bodyBatteryMode = (pill.dataset && pill.dataset.bbMode) || "peak";
             if (dashboardData && dashboardData.daily_history) {
-                const allDays = [...dashboardData.daily_history].reverse();
-                renderBodyBatteryChart(allDays.slice(-currentRange));
+                renderBodyBatteryChart(getWindowSliceEndingAt(dashboardData.daily_history, currentRange, getActiveCycleDate()));
             }
         });
     });
@@ -4798,12 +5387,15 @@ function setupBodyBatteryModeToggle() {
 
 function isValidSleepNight(d) {
     if (!d) return false;
+    if (typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.getActualSleepSec === "function") {
+        const sec = GarminAnalyticsEngine.getActualSleepSec(d);
+        return sec !== null && sec > 0;
+    }
     const deep = Number(d.deep_sleep_sec) || 0;
     const rem = Number(d.rem_sleep_sec) || 0;
     const light = Number(d.light_sleep_sec) || 0;
-    const awake = Number(d.awake_sec) || 0;
-    const total = Number(d.sleeping_seconds || d.total_sleep_sec) || 0;
-    return (deep + rem + light + awake) > 0 || total > 0;
+    const total = Number(d.total_sleep_sec) || 0;
+    return total > 0 || (deep + rem + light) > 0;
 }
 
 function setupSleepArchitectureControls() {
@@ -4993,6 +5585,17 @@ function updateSleepInspector(day) {
     const inBedTotal = deep + rem + light + awake;
     const denom = inBedTotal > 0 ? inBedTotal : (Number(day.sleeping_seconds) || 1);
 
+    const hasEngine = typeof GarminAnalyticsEngine !== "undefined";
+    const actualSleepSec = (hasEngine && GarminAnalyticsEngine.getActualSleepSec)
+        ? GarminAnalyticsEngine.getActualSleepSec(day)
+        : (sleepPhaseSum > 0 ? sleepPhaseSum : (Number(day.total_sleep_sec) || null));
+    const sessionSleepSec = (hasEngine && GarminAnalyticsEngine.getSessionSleepSec)
+        ? GarminAnalyticsEngine.getSessionSleepSec(day)
+        : (inBedTotal > 0 ? inBedTotal : (Number(day.sleeping_seconds) || null));
+    const eff = (hasEngine && GarminAnalyticsEngine.computeSleepEfficiency)
+        ? GarminAnalyticsEngine.computeSleepEfficiency(day)
+        : { pct: null, status: "unavailable", label: "Efisiensi Tidak Tersedia" };
+
     if (scoreEl) {
         if (day.sleep_score !== null && day.sleep_score !== undefined) {
             const qual = day.sleep_quality_qualifier ? ` (${day.sleep_quality_qualifier})` : "";
@@ -5003,12 +5606,13 @@ function updateSleepInspector(day) {
     }
 
     if (totalEl) {
-        const sleepDisplaySec = sleepPhaseSum > 0 ? sleepPhaseSum : (Number(day.total_sleep_sec || day.sleeping_seconds) || 0);
-        const inBedDisplaySec = inBedTotal > 0 ? inBedTotal : (Number(day.sleeping_seconds) || 0);
-        if (sleepDisplaySec > 0 && inBedDisplaySec > 0 && inBedDisplaySec !== sleepDisplaySec) {
-            totalEl.textContent = `${formatSleepHM(sleepDisplaySec)} (${formatSleepHM(inBedDisplaySec)})`;
+        if (eff.status === "inconsistent") {
+            totalEl.textContent = `${actualSleepSec ? formatSleepHM(actualSleepSec) : "-"} (${eff.label})`;
+        } else if (actualSleepSec && sessionSleepSec && sessionSleepSec !== actualSleepSec) {
+            const effSuffix = eff.pct !== null ? ` · ${eff.pct}%` : "";
+            totalEl.textContent = `${formatSleepHM(actualSleepSec)} (${formatSleepHM(sessionSleepSec)}${effSuffix})`;
         } else {
-            totalEl.textContent = formatSleepHM(sleepDisplaySec || inBedDisplaySec);
+            totalEl.textContent = formatSleepHM(actualSleepSec || sessionSleepSec);
         }
     }
 
@@ -5161,7 +5765,8 @@ function renderTelemetryHeatmap() {
     if (!grid || !dashboardData) return;
 
     const { dayMap, actMap, days } = getHeatmapMaps();
-    const latestValid = days.find(d => d && d.calendar_date) || null;
+    const activeCycle = getActiveCycleDate();
+    const latestValid = (activeCycle && dayMap.get(activeCycle)) || days.find(d => d && d.calendar_date) || null;
     const endDate = latestValid ? (parseLocalDateYMD(latestValid.calendar_date) || new Date()) : new Date();
     const spanDays = 90;
     const startDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - (spanDays - 1));
@@ -5237,7 +5842,7 @@ function renderTelemetryHeatmap() {
         summaryEl.innerHTML = `
             <span class="heatmap-summary-chip">Hari Aktif: <strong>${activeDays}/90</strong></span>
             <span class="heatmap-summary-chip">Target Langkah: <strong>${goalHits} (${hitRatePct}%)</strong></span>
-            <span class="heatmap-summary-chip">Latihan: <strong>${totalWorkouts} sesi (${workoutDays}h)</strong></span>
+            <span class="heatmap-summary-chip">Latihan: <strong>${totalWorkouts} sesi (${workoutDays} hari)</strong></span>
         `;
     }
 
@@ -5344,9 +5949,40 @@ function hrValueToBarPercent(hr) {
     return Math.max(2, Math.min(98, Number(pct.toFixed(1))));
 }
 
-function renderModalHRZoneBar(avgHr, maxHr) {
+function renderModalHRZoneBar(activityOrAvgHr, maxHrOrZones) {
     const container = document.getElementById("modalHRZoneBar");
     if (!container) return;
+
+    const isObj = activityOrAvgHr && typeof activityOrAvgHr === "object";
+    const avgHr = isObj ? activityOrAvgHr.avg_hr : activityOrAvgHr;
+    const maxHr = isObj ? activityOrAvgHr.max_hr : (typeof maxHrOrZones === "number" ? maxHrOrZones : null);
+    const hrZones = isObj ? maxHrOrZones : null;
+
+    if (isObj && typeof GarminAnalyticsEngine !== "undefined" && typeof GarminAnalyticsEngine.evaluateActivityAgainstGoal === "function") {
+        const evalRes = GarminAnalyticsEngine.evaluateActivityAgainstGoal(activityOrAvgHr, null, hrZones);
+        if (evalRes.hasZoneBreakdown) {
+            const trackSegs = evalRes.zones
+                .filter(z => z.pct > 0)
+                .map(z => {
+                    const durText = z.seconds ? DashboardFormatters.formatDuration(z.seconds, "compact") : "0m";
+                    return `<div class="hr-zone-dist-seg z${z.zone}" style="width: ${z.pct}%;" title="Zona ${z.zone}: ${z.pct}% (${durText})"></div>`;
+                })
+                .join("");
+
+            const legendItems = evalRes.zones
+                .map(z => {
+                    const durText = z.seconds ? DashboardFormatters.formatDuration(z.seconds, "compact") : "0m";
+                    return `<span class="hr-zone-dist-chip"><i class="hr-z-dot z${z.zone}"></i>Z${z.zone} ${z.pct}% (${durText})</span>`;
+                })
+                .join("");
+
+            container.innerHTML = `
+                <div class="hr-zone-dist-track" role="img" aria-label="Distribusi waktu 5 zona detak jantung">${trackSegs}</div>
+                <div class="hr-zone-dist-legend">${legendItems}</div>
+            `;
+            return;
+        }
+    }
 
     const activeZone = getUnifiedHRZoneNumber(avgHr);
     const avgPct = hrValueToBarPercent(avgHr);
@@ -5363,6 +5999,10 @@ function renderModalHRZoneBar(avgHr, maxHr) {
         ? `<div class="hr-zone-marker marker-max" style="left: ${maxPct}%;" title="Max HR: ${Math.round(maxHr)} bpm"></div>`
         : "";
 
+    const estNote = (avgPct !== null)
+        ? `<div class="hr-zone-est-note">Estimasi dari Avg HR (${Math.round(avgHr)} bpm &rarr; Zona ${activeZone}); rincian waktu per zona tidak tersedia.</div>`
+        : `<div class="hr-zone-est-note">Data detak jantung tidak tersedia untuk sesi ini.</div>`;
+
     container.innerHTML = `
         <div class="hr-zone-track">
             ${segsHtml}
@@ -5376,6 +6016,7 @@ function renderModalHRZoneBar(avgHr, maxHr) {
             <span>Z4 152–167</span>
             <span>Z5 168+</span>
         </div>
+        ${estNote}
     `;
 }
 
@@ -5538,12 +6179,13 @@ function renderSportDistribution(activities) {
     });
 
     const sortedSports = Array.from(sportStats.values()).sort((a, b) => b.count - a.count);
-    const sportsHtml = sortedSports.map(s => {
+    const sportPcts = roundPercentagesLargestRemainder(sortedSports.map(s => s.count));
+    const sportsHtml = sortedSports.map((s, idx) => {
         const label = ACTIVITY_TYPE_LABELS[s.key] || s.key;
         const color = pal.sportColors[s.key] || pal.textMuted;
-        const pct = Math.round((s.count / totalSessions) * 100);
-        const hrs = (s.sec / 3600).toFixed(1);
-        const cal = Math.round(s.cal).toLocaleString("id-ID");
+        const pct = sportPcts[idx] || 0;
+        const hrs = DashboardFormatters.formatNumber(s.sec / 3600, 1);
+        const cal = DashboardFormatters.formatNumber(Math.round(s.cal), 0);
         return `
             <div class="sport-dist-item">
                 <div class="sport-dist-row">
@@ -5565,9 +6207,10 @@ function renderSportDistribution(activities) {
         { label: "Z5 168+", color: "#c92a3e" }
     ];
 
+    const zonePcts = roundPercentagesLargestRemainder(zoneCounts);
     const hrRowsHtml = zoneDefs.map((zd, idx) => {
         const cnt = zoneCounts[idx];
-        const pct = totalHrSessions > 0 ? Math.round((cnt / totalHrSessions) * 100) : 0;
+        const pct = totalHrSessions > 0 ? (zonePcts[idx] || 0) : 0;
         const barColor = pal.isDark ? pal.hrZones[idx] : zd.color;
         return `
             <div class="hrz-dist-row">
@@ -5761,7 +6404,7 @@ function setupExportSnapshot() {
                     setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
                 }
             }
-            showDashboardToast(`Ringkasan telemetri (${dateTag}) berhasil diekspor.`);
+            showDashboardToast(`Ringkasan telemetri (${DashboardFormatters.formatDateIndo(dateTag)}) berhasil diekspor.`);
         } catch (err) {
             showDashboardToast("Gagal mengekspor ringkasan telemetri.");
         }
@@ -5801,13 +6444,10 @@ function setupGlobalKeyboardShortcuts() {
 function formatMinutesHM(totalMin) {
     if (totalMin === null || totalMin === undefined || !Number.isFinite(Number(totalMin))) return "--";
     const mRound = Math.round(Number(totalMin));
+    if (mRound === 0) return "0m";
     const sign = mRound < 0 ? "-" : "";
-    const abs = Math.abs(mRound);
-    const hrs = Math.floor(abs / 60);
-    const mins = abs % 60;
-    if (hrs > 0 && mins > 0) return `${sign}${hrs}j ${mins}m`;
-    if (hrs > 0) return `${sign}${hrs}j 0m`;
-    return `${sign}${mins}m`;
+    const formatted = DashboardFormatters.formatDuration(Math.abs(mRound) * 60, "compact");
+    return `${sign}${formatted}`;
 }
 
 function toneClassFromToken(colorToken) {
@@ -5890,6 +6530,7 @@ function applyWhoopTheme(theme) {
             Chart.defaults.borderColor = pal.gridColor;
         }
     }
+    syncOverflowMobileControls();
 }
 
 function renderWhoopCycleBar(res) {
@@ -5905,7 +6546,7 @@ function renderWhoopCycleBar(res) {
         : (res.latestDate && dates.includes(res.latestDate) ? res.latestDate : dates[dates.length - 1]);
 
     const optionsHtml = [...dates].reverse().map(d =>
-        `<option value="${escapeHtml(d)}"${d === activeDate ? " selected" : ""}>${escapeHtml(d)}</option>`
+        `<option value="${escapeHtml(d)}"${d === activeDate ? " selected" : ""}>${escapeHtml(DashboardFormatters.formatDateIndo(d))}</option>`
     ).join("");
     if (sel.innerHTML !== optionsHtml) sel.innerHTML = optionsHtml;
     sel.value = activeDate;
@@ -5939,17 +6580,37 @@ function renderWhoopSleepPlanner(res) {
 
 function renderWhoopPerformanceAssessment(res) {
     if (!res || !GarminAnalyticsEngine.computePerformanceAssessment) return;
+    const activeDate = getActiveCycleDate();
     const pa = GarminAnalyticsEngine.computePerformanceAssessment(
         res,
         dashboardData ? dashboardData.daily_history : [],
         dashboardData ? dashboardData.performance_metrics : null,
-        selectedPaWindow
+        selectedPaWindow,
+        activeDate
     );
+    const rangeLblEl = document.getElementById("paWindowRangeLabel");
+    if (rangeLblEl) {
+        rangeLblEl.textContent = pa.dateRangeLabel
+            ? `${pa.windowDays} Hari Terakhir (${pa.dateRangeLabel})`
+            : `${pa.windowDays} Hari Terakhir`;
+    }
+    const paWrap = document.getElementById("paWindowToggle");
+    if (paWrap && typeof paWrap.querySelectorAll === "function") {
+        paWrap.querySelectorAll("[data-pa-window]").forEach(b => {
+            const w = parseInt(b.getAttribute("data-pa-window"), 10) === 30 ? 30 : 7;
+            b.classList.toggle("active", w === selectedPaWindow);
+        });
+    }
     const avgRecEl = document.getElementById("paAvgRecovery");
     const avgStrEl = document.getElementById("paAvgStrain");
     const paceEl = document.getElementById("paPaceBadge");
-    if (avgRecEl) avgRecEl.textContent = pa.avgRecovery !== null ? `${pa.avgRecovery}%` : "--%";
-    if (avgStrEl) avgStrEl.textContent = pa.avgStrain !== null ? `${pa.avgStrain}` : "--";
+    if (avgRecEl) {
+        avgRecEl.textContent = pa.avgRecovery !== null ? `${DashboardFormatters.formatNumber(pa.avgRecovery, 1)}%` : "--%";
+        const tone = getScoreTone(pa.avgRecovery);
+        avgRecEl.classList.remove("tone-pine", "tone-ochre", "tone-oxblood", "tone-fjord");
+        avgRecEl.classList.add(tone.cssClass);
+    }
+    if (avgStrEl) avgStrEl.textContent = pa.avgStrain !== null ? DashboardFormatters.formatNumber(pa.avgStrain, 1) : "--";
     if (paceEl) {
         paceEl.textContent = pa.paceLabel;
         setPillTone(paceEl, toneClassFromToken(pa.paceTone));
@@ -5993,12 +6654,14 @@ function renderWhoopPerformanceAssessment(res) {
 
     const deltaGrid = document.getElementById("paDeltaGrid");
     if (deltaGrid) {
-        const fmtD = (v, unit) => v === null ? "--" : `${v > 0 ? "+" : ""}${v} ${unit}`;
+        const fmtD = (v, unit) => v === null ? "--" : `${v > 0 ? "+" : ""}${DashboardFormatters.formatNumber(v, 1)} ${unit}`;
+        const sleepPerfStr = pa.avgSleepPerf !== null ? `${DashboardFormatters.formatNumber(pa.avgSleepPerf, 1)}%` : "--";
+        const restStr = pa.avgRestorative !== null ? `${DashboardFormatters.formatNumber(pa.avgRestorative, 1)}%` : "--";
         deltaGrid.innerHTML = [
             `<div class="pa-delta-item"><span>HRV Delta</span><strong>${fmtD(pa.hrvDelta, "ms")}</strong></div>`,
             `<div class="pa-delta-item"><span>RHR Delta</span><strong>${fmtD(pa.rhrDelta, "bpm")}</strong></div>`,
-            `<div class="pa-delta-item"><span>Sleep Perf</span><strong>${pa.avgSleepPerf !== null ? pa.avgSleepPerf + "%" : "--"}</strong></div>`,
-            `<div class="pa-delta-item"><span>Restorative</span><strong>${pa.avgRestorative !== null ? pa.avgRestorative + "%" : "--"}</strong></div>`
+            `<div class="pa-delta-item"><span>Sleep Perf</span><strong>${sleepPerfStr}</strong></div>`,
+            `<div class="pa-delta-item"><span>Restorative</span><strong>${restStr}</strong></div>`
         ].join("");
     }
 }
@@ -6018,7 +6681,10 @@ function setupWhoopEditionControls() {
             applyWhoopTheme(next);
             if (dashboardData) {
                 renderChartsOverview();
-                renderKPISparklines(dashboardData.daily_history || []);
+                const hist = Array.isArray(dashboardData.daily_history) ? dashboardData.daily_history : [];
+                const activeDt = getActiveCycleDate();
+                const anchorIdx = activeDt ? hist.findIndex(d => d && d.calendar_date === activeDt) : 0;
+                renderKPISparklines(anchorIdx >= 0 ? hist.slice(anchorIdx) : hist);
                 renderTrainingAnalytics();
                 renderAICoachIntelligence();
                 renderFivePillarsUI();
@@ -6037,20 +6703,23 @@ function setupWhoopEditionControls() {
         if (!dates.length) return;
         const cur = (selectedCycleDate && dates.includes(selectedCycleDate)) ? selectedCycleDate : dates[dates.length - 1];
         const nextIdx = Math.max(0, Math.min(dates.length - 1, dates.indexOf(cur) + delta));
-        selectedCycleDate = dates[nextIdx];
-        renderFivePillarsUI();
+        setSelectedCycleDate(dates[nextIdx]);
     };
-    if (cycleSel) cycleSel.addEventListener("change", (e) => { selectedCycleDate = e.target.value; renderFivePillarsUI(); });
+    if (cycleSel) cycleSel.addEventListener("change", (e) => { setSelectedCycleDate(e.target.value); });
     if (prevBtn) prevBtn.addEventListener("click", () => stepDate(-1));
     if (nextBtn) nextBtn.addEventListener("click", () => stepDate(1));
-    if (todayBtn) todayBtn.addEventListener("click", () => { selectedCycleDate = null; renderFivePillarsUI(); });
+    if (todayBtn) todayBtn.addEventListener("click", () => { setSelectedCycleDate(null); });
 
     const modelWrap = document.getElementById("recoveryModelToggle");
     if (modelWrap) {
+        modelWrap.addEventListener("click", (e) => {
+            if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        });
         const btns = modelWrap.querySelectorAll("[data-rec-model]");
         btns.forEach(b => {
             b.classList.toggle("active", b.getAttribute("data-rec-model") === selectedRecoveryModel);
-            b.addEventListener("click", () => {
+            b.addEventListener("click", (e) => {
+                if (e && typeof e.stopPropagation === "function") e.stopPropagation();
                 selectedRecoveryModel = b.getAttribute("data-rec-model") === "hybrid" ? "hybrid" : "whoop_pure";
                 safeLSSet("whoop_recovery_model", selectedRecoveryModel);
                 btns.forEach(x => x.classList.toggle("active", x === b));
@@ -6089,6 +6758,8 @@ function setupWhoopEditionControls() {
     if (paWrap) {
         const btns = paWrap.querySelectorAll("[data-pa-window]");
         btns.forEach(b => {
+            const w = parseInt(b.getAttribute("data-pa-window"), 10) === 30 ? 30 : 7;
+            b.classList.toggle("active", w === selectedPaWindow);
             b.addEventListener("click", () => {
                 selectedPaWindow = parseInt(b.getAttribute("data-pa-window"), 10) === 30 ? 30 : 7;
                 btns.forEach(x => x.classList.toggle("active", x === b));
@@ -6133,7 +6804,11 @@ function renderPhysiologyCommandDeck(res) {
     const verdictEl = document.getElementById("cmdRecoveryVerdict");
 
     if (scoreEl) {
-        scoreEl.textContent = scoreVal !== null ? String(scoreVal) : "--";
+        scoreEl.textContent = scoreVal !== null ? String(scoreVal) : "-";
+        const unitEl = scoreEl.parentElement ? scoreEl.parentElement.querySelector(".cmd-ring-unit") : null;
+        if (unitEl && unitEl.style) {
+            unitEl.style.display = scoreVal !== null ? "" : "none";
+        }
     }
     if (arcEl) {
         const circumference = 314.16;
@@ -6145,47 +6820,70 @@ function renderPhysiologyCommandDeck(res) {
             : hexFromColorToken("--accent-fjord");
         if (arcEl.style) arcEl.style.stroke = arcHex;
     }
+
+    const comps = rec && rec.components ? rec.components : {};
+    const missingInputs = [];
+    if (!comps.hrv || !comps.hrv.available) missingInputs.push("HRV");
+    if (!comps.rhr || !comps.rhr.available) missingInputs.push("RHR");
+    if (!comps.sleep || !comps.sleep.available) missingInputs.push("Tidur");
+    if (!comps.bb || !comps.bb.available) missingInputs.push("Body Battery bangun");
+
     if (badgeEl) {
-        if (scoreVal !== null && rec && rec.zone) {
-            badgeEl.textContent = rec.zone.zone === "pine" ? "Optimal" : (rec.zone.zone === "ochre" ? "Moderat" : "Rendah");
-            setPillTone(badgeEl, `tone-${rec.zone.zone || "fjord"}`);
+        if (scoreVal !== null) {
+            const tone = getScoreTone(scoreVal);
+            badgeEl.textContent = tone.label;
+            setPillTone(badgeEl, tone.cssClass);
         } else {
-            badgeEl.textContent = "Kalibrasi";
+            badgeEl.textContent = "Data Tidak Lengkap";
             setPillTone(badgeEl, "tone-fjord");
         }
+    }
+    const estimasiBadgeEl = document.getElementById("recoveryEstimasiBadge");
+    if (estimasiBadgeEl) {
+        const isHybrid = selectedRecoveryModel === "hybrid";
+        estimasiBadgeEl.textContent = isHybrid ? "Estimasi Garmin Hub (Hybrid)" : "Estimasi Garmin Hub";
     }
     if (pendingEl && pendingEl.style) {
         pendingEl.style.display = (rec && rec.sleepPendingSync) ? "inline-block" : "none";
     }
     if (verdictEl) {
-        verdictEl.textContent = (rec && rec.zone && rec.zone.label) ? rec.zone.label : "Menunggu data pemulihan harian";
+        if (scoreVal !== null && rec && rec.zone && rec.zone.label) {
+            verdictEl.textContent = rec.zone.label;
+        } else {
+            verdictEl.textContent = missingInputs.length > 0
+                ? `Data Tidak Lengkap — ${missingInputs.join(", ")} belum tersedia`
+                : "Data Tidak Lengkap — menunggu data pemulihan harian";
+        }
     }
 
-    const comps = rec && rec.components ? rec.components : {};
     const hrvChip = document.getElementById("cmdContribHrv");
     const rhrChip = document.getElementById("cmdContribRhr");
     const sleepChip = document.getElementById("cmdContribSleep");
     const bbChip = document.getElementById("cmdContribBb");
 
     if (hrvChip) {
-        hrvChip.textContent = (comps.hrv && comps.hrv.available)
-            ? `HRV: ${Math.round(comps.hrv.value)}ms`
-            : "HRV: --";
+        hrvChip.textContent = DashboardFormatters.formatBiometric(
+            "hrv",
+            (comps.hrv && comps.hrv.available) ? comps.hrv.value : null
+        );
     }
     if (rhrChip) {
-        rhrChip.textContent = (comps.rhr && comps.rhr.available)
-            ? `RHR: ${Math.round(comps.rhr.value)}`
-            : "RHR: --";
+        rhrChip.textContent = DashboardFormatters.formatBiometric(
+            "rhr",
+            (comps.rhr && comps.rhr.available) ? comps.rhr.value : null
+        );
     }
     if (sleepChip) {
-        sleepChip.textContent = (comps.sleep && comps.sleep.available)
-            ? `Sleep: ${Math.round(comps.sleep.score)}%`
-            : "Sleep: --";
+        sleepChip.textContent = DashboardFormatters.formatBiometric(
+            "sleep",
+            (comps.sleep && comps.sleep.available) ? comps.sleep.score : null
+        );
     }
     if (bbChip) {
-        bbChip.textContent = (comps.bb && comps.bb.available)
-            ? `BB: ${Math.round(comps.bb.value)}`
-            : "BB: --";
+        bbChip.textContent = DashboardFormatters.formatBiometric(
+            "bb",
+            (comps.bb && comps.bb.available) ? comps.bb.value : null
+        );
     }
 
     // 2. Day Strain & Optimal Target Band + AZM (follows selectedCycleDate if set)
@@ -6196,30 +6894,42 @@ function renderPhysiologyCommandDeck(res) {
     const dayStrain = strainLatest && strainLatest.dayStrain !== null && strainLatest.dayStrain !== undefined
         ? Number(strainLatest.dayStrain)
         : 0;
-    const optRange = strainLatest && strainLatest.optimalRange
+    const optRange = (scoreVal !== null && strainLatest && strainLatest.optimalRange)
         ? strainLatest.optimalRange
-        : GarminAnalyticsEngine.computeOptimalStrainRange(scoreVal, dayStrain);
+        : (scoreVal !== null ? GarminAnalyticsEngine.computeOptimalStrainRange(scoreVal, dayStrain) : null);
 
     const strainValEl = document.getElementById("cmdDayStrain");
-    if (strainValEl) strainValEl.textContent = dayStrain.toFixed(1);
+    if (strainValEl) strainValEl.textContent = DashboardFormatters.formatNumber(dayStrain, 1);
 
     const strainBadgeEl = document.getElementById("cmdStrainStatusBadge");
     if (strainBadgeEl) {
-        strainBadgeEl.textContent = optRange.statusLabel || "Target Harian";
-        setPillTone(strainBadgeEl, toneClassFromToken(optRange.colorToken));
+        if (optRange) {
+            strainBadgeEl.textContent = optRange.statusLabel || "Target Harian";
+            setPillTone(strainBadgeEl, toneClassFromToken(optRange.colorToken));
+        } else {
+            strainBadgeEl.textContent = "Data Belum Lengkap";
+            setPillTone(strainBadgeEl, "tone-fjord");
+        }
     }
 
     const optTextEl = document.getElementById("cmdOptimalStrainText");
     if (optTextEl) {
-        optTextEl.textContent = `Optimal: ${optRange.min.toFixed(1)}–${optRange.max.toFixed(1)}`;
+        optTextEl.textContent = optRange
+            ? `Optimal: ${DashboardFormatters.formatNumber(optRange.min, 1)}–${DashboardFormatters.formatNumber(optRange.max, 1)}`
+            : "Target Optimal: Belum Tersedia (data pemulihan belum lengkap)";
     }
 
     const bandEl = document.getElementById("cmdOptimalStrainBand");
     if (bandEl && bandEl.style) {
-        const leftPct = Math.max(0, Math.min(100, (optRange.min / 21.0) * 100));
-        const widthPct = Math.max(2, Math.min(100 - leftPct, ((optRange.max - optRange.min) / 21.0) * 100));
-        bandEl.style.left = `${leftPct.toFixed(1)}%`;
-        bandEl.style.width = `${widthPct.toFixed(1)}%`;
+        if (optRange) {
+            bandEl.style.display = "";
+            const leftPct = Math.max(0, Math.min(100, (optRange.min / 21.0) * 100));
+            const widthPct = Math.max(2, Math.min(100 - leftPct, ((optRange.max - optRange.min) / 21.0) * 100));
+            bandEl.style.left = `${leftPct.toFixed(1)}%`;
+            bandEl.style.width = `${widthPct.toFixed(1)}%`;
+        } else {
+            bandEl.style.display = "none";
+        }
     }
     const fillEl = document.getElementById("cmdStrainFill");
     const markerEl = document.getElementById("cmdStrainMarker");
@@ -6229,7 +6939,12 @@ function renderPhysiologyCommandDeck(res) {
 
     const coachHintEl = document.getElementById("cmdStrainCoachHint");
     if (coachHintEl && GarminAnalyticsEngine.computeStrainWorkoutCoach) {
-        const coach = GarminAnalyticsEngine.computeStrainWorkoutCoach(dayStrain, optRange, strainLatest ? strainLatest.rawLoad : null);
+        const coach = GarminAnalyticsEngine.computeStrainWorkoutCoach(
+            dayStrain,
+            optRange,
+            strainLatest ? strainLatest.rawLoad : null,
+            rec
+        );
         coachHintEl.textContent = `${coach.headline} — ${coach.guidance}`;
     }
 
@@ -6240,7 +6955,7 @@ function renderPhysiologyCommandDeck(res) {
 
     if (azmTodayEl) azmTodayEl.textContent = `Hari Ini: ${strainLatest ? strainLatest.azmDay : 0} AZM`;
     if (azmWeekEl) azmWeekEl.textContent = weeklyAzm ? `Minggu Ini: ${weeklyAzm.currentWeekAzm} / 150 AZM` : "Minggu Ini: 0 / 150 AZM";
-    if (azmRollEl) azmRollEl.textContent = weeklyAzm ? `7H Terakhir: ${weeklyAzm.rolling7Azm} AZM` : "7H Terakhir: 0 AZM";
+    if (azmRollEl) azmRollEl.textContent = weeklyAzm ? `7 Hari Terakhir: ${weeklyAzm.rolling7Azm} AZM` : "7 Hari Terakhir: 0 AZM";
 
     // 3. Sleep Coaching Summary (follows selectedCycleDate if set)
     const activeCycleSleep = (selectedCycleDate && res.sleepCoaching && res.sleepCoaching.byDate && res.sleepCoaching.byDate[selectedCycleDate])
@@ -6257,7 +6972,13 @@ function renderPhysiologyCommandDeck(res) {
     const perfPct = sleepLatest && sleepLatest.sleepPerfPct !== null && sleepLatest.sleepPerfPct !== undefined
         ? Math.round(sleepLatest.sleepPerfPct)
         : null;
-    if (sleepPerfEl) sleepPerfEl.textContent = perfPct !== null ? String(perfPct) : "--";
+    if (sleepPerfEl) {
+        sleepPerfEl.textContent = perfPct !== null ? String(perfPct) : "--";
+        const sleepUnitEl = sleepPerfEl.parentElement ? sleepPerfEl.parentElement.querySelector(".cmd-big-unit") : null;
+        if (sleepUnitEl) {
+            sleepUnitEl.textContent = perfPct !== null ? "% kebutuhan tidur" : "%";
+        }
+    }
     if (sleepBadgeEl) {
         const cat = sleepLatest && sleepLatest.sleepPerfCategory
             ? sleepLatest.sleepPerfCategory
@@ -6265,7 +6986,9 @@ function renderPhysiologyCommandDeck(res) {
         sleepBadgeEl.textContent = cat.label || "--";
         setPillTone(sleepBadgeEl, toneClassFromToken(cat.colorToken));
     }
-    const tonightMin = res.sleepCoaching ? res.sleepCoaching.tonightNeededMin : 450;
+    const tonightMin = (sleepLatest && sleepLatest.sleepNeededTonightMin !== undefined && sleepLatest.sleepNeededTonightMin !== null)
+        ? sleepLatest.sleepNeededTonightMin
+        : (res.sleepCoaching ? res.sleepCoaching.tonightNeededMin : 450);
     if (tonightEl) tonightEl.textContent = formatMinutesHM(tonightMin);
     if (debtEl) debtEl.textContent = sleepLatest ? formatMinutesHM(sleepLatest.sleepDebtMin) : "0m";
     if (consEl) {
@@ -6279,8 +7002,11 @@ function renderPhysiologyCommandDeck(res) {
             : "Menunggu data jadwal tidur";
     }
 
-    // 4. Health Monitor & Journal Summary Card
-    const hmLatest = res.healthMonitor && res.healthMonitor.latest ? res.healthMonitor.latest : null;
+    // 4. Health Monitor & Journal Summary Card (follows selectedCycleDate if set)
+    const activeCycleHm = (selectedCycleDate && res.healthMonitor && res.healthMonitor.byDate && res.healthMonitor.byDate[selectedCycleDate])
+        ? res.healthMonitor.byDate[selectedCycleDate]
+        : null;
+    const hmLatest = activeCycleHm || (res.healthMonitor && res.healthMonitor.latest ? res.healthMonitor.latest : null);
     const hmStatusEl = document.getElementById("cmdHealthStatusBadge");
     const hmSummaryEl = document.getElementById("cmdHealthSummaryText");
     const hmMiniEl = document.getElementById("cmdHealthMetricsMini");
@@ -6298,7 +7024,7 @@ function renderPhysiologyCommandDeck(res) {
     }
     if (hmMiniEl && hmLatest && Array.isArray(hmLatest.metricsList)) {
         hmMiniEl.innerHTML = hmLatest.metricsList.map(m => {
-            const valStr = m.value !== null ? `${m.value}${m.unit === "%" ? "%" : ""}` : "--";
+            const valStr = m.value !== null ? `${m.value}${m.unit === "%" ? "%" : ""}` : "-";
             const tone = toneClassFromToken(m.colorToken);
             return `<span class="cmd-hm-chip ${m.status === "ok" || m.status === "warning" || m.status === "out_of_range" ? tone : ""}">${escapeHtml(m.label)}: ${escapeHtml(valStr)}</span>`;
         }).join("");
@@ -6365,27 +7091,35 @@ function buildSleepDebtOfflineSvg(rows14) {
 function renderSleepCoachingPanel(res) {
     if (!res || !res.sleepCoaching) return;
     const sc = res.sleepCoaching;
-    const latest = sc.latest || null;
+    const activeDate = getActiveCycleDate();
+    const targetRow = (sc.byDate && activeDate && sc.byDate[activeDate])
+        ? sc.byDate[activeDate]
+        : (sc.latest || null);
 
     const tonightEl = document.getElementById("sleepCoachingTonightVal");
     const debtEl = document.getElementById("sleepCoachingDebtVal");
     const consLabelEl = document.getElementById("sleepCoachingConsistencyLabel");
     const consValEl = document.getElementById("sleepCoachingConsistencyVal");
 
-    if (tonightEl) tonightEl.textContent = formatMinutesHM(sc.tonightNeededMin);
-    if (debtEl) debtEl.textContent = latest ? formatMinutesHM(latest.sleepDebtMin) : "0m";
+    const tonightMin = (targetRow && targetRow.sleepNeededTonightMin !== undefined && targetRow.sleepNeededTonightMin !== null)
+        ? targetRow.sleepNeededTonightMin
+        : sc.tonightNeededMin;
+    if (tonightEl) tonightEl.textContent = formatMinutesHM(tonightMin);
+    if (debtEl) debtEl.textContent = targetRow ? formatMinutesHM(targetRow.sleepDebtMin) : "0m";
     if (consLabelEl) {
-        consLabelEl.textContent = (latest && latest.consistencyMode === "duration_fallback")
+        consLabelEl.textContent = (targetRow && targetRow.consistencyMode === "duration_fallback")
             ? "Konsistensi Durasi"
             : "Konsistensi Jadwal";
     }
     if (consValEl) {
-        consValEl.textContent = (latest && latest.sleepConsistencyPct !== null && latest.sleepConsistencyPct !== undefined)
-            ? `${Math.round(latest.sleepConsistencyPct)}%`
+        consValEl.textContent = (targetRow && targetRow.sleepConsistencyPct !== null && targetRow.sleepConsistencyPct !== undefined)
+            ? `${Math.round(targetRow.sleepConsistencyPct)}%`
             : "--";
     }
 
-    const rows14 = (sc.chronological || []).slice(-14);
+    const rows14 = (sc.chronological || [])
+        .filter(d => !activeDate || (d && (d.calendar_date || d.date) && (d.calendar_date || d.date) <= activeDate))
+        .slice(-14);
     const canvas = document.getElementById("sleepDebtChart");
     if (!canvas) return;
 
@@ -6506,7 +7240,10 @@ function renderHealthMonitorSection(res) {
     const statusBadge = document.getElementById("healthMonitorStatusBadge");
     if (!grid || !res || !res.healthMonitor) return;
 
-    const latest = res.healthMonitor.latest;
+    const activeCycleHm = (selectedCycleDate && res.healthMonitor.byDate && res.healthMonitor.byDate[selectedCycleDate])
+        ? res.healthMonitor.byDate[selectedCycleDate]
+        : null;
+    const latest = activeCycleHm || res.healthMonitor.latest;
     if (!latest) {
         if (statusBadge) {
             statusBadge.textContent = "Baseline Sedang Dikalibrasi";
@@ -6524,16 +7261,29 @@ function renderHealthMonitorSection(res) {
     grid.innerHTML = (latest.metricsList || []).map(m => {
         const toneCls = toneClassFromToken(m.colorToken);
         const strokeHex = hexFromColorToken(m.colorToken);
-        const valText = m.value !== null && m.value !== undefined ? String(m.value) : "--";
+        const valText = m.value !== null && m.value !== undefined ? DashboardFormatters.formatNumber(m.value, Number.isInteger(Number(m.value)) ? 0 : 1) : "--";
         const sparkSvg = buildHealthMonitorSparklineSvg(m.recent14, strokeHex);
+
+        const isOneTailedLowBad = m.direction === "one_tailed_low_bad" || m.key === "spo2";
+        const normalBandStyle = isOneTailedLowBad
+            ? ' style="left: 25%; width: 75%; border-right: none;"'
+            : "";
 
         let bandDotPct = 50;
         let bandText = "Baseline: --";
         let zText = `N=${m.historyCount}/28`;
         if (m.bandLow !== null && m.bandHigh !== null && m.zScore !== null) {
-            bandDotPct = Math.max(4, Math.min(96, 50 + (Number(m.zScore) * 25)));
-            bandText = `Normal: ${m.bandLow}–${m.bandHigh} ${m.unit}`;
-            zText = `z=${m.zScore >= 0 ? "+" : ""}${m.zScore}`;
+            const zNum = Number(m.zScore);
+            const rawDot = isOneTailedLowBad
+                ? (zNum >= 0 ? 50 + zNum * 20 : 50 + zNum * 25)
+                : (50 + zNum * 25);
+            bandDotPct = Math.max(4, Math.min(94, rawDot));
+            if (isOneTailedLowBad) {
+                bandText = `Batas bawah normal: >= ${DashboardFormatters.formatNumber(m.bandLow, 1)}${m.unit} (one-tailed; nilai lebih tinggi baik)`;
+            } else {
+                bandText = `Normal: ${DashboardFormatters.formatNumber(m.bandLow, 1)}–${DashboardFormatters.formatNumber(m.bandHigh, 1)} ${m.unit}`;
+            }
+            zText = `z=${zNum >= 0 ? "+" : ""}${DashboardFormatters.formatNumber(zNum, 2)}`;
         } else if (m.status === "calibrating") {
             bandText = `Kalibrasi (${m.historyCount}/5 hari)`;
         } else {
@@ -6541,7 +7291,7 @@ function renderHealthMonitorSection(res) {
         }
 
         return `
-            <article class="hm-card">
+            <article class="hm-card is-interactive" data-hm-metric="${escapeHtml(m.key)}" data-hm-date="${escapeHtml(latest.calendar_date || "")}" role="button" tabindex="0" aria-label="Buka rincian baseline ${escapeHtml(m.label)}">
                 <div class="hm-card-top">
                     <span class="hm-metric-name">${escapeHtml(m.label)}</span>
                     <span class="hm-status-badge ${escapeHtml(toneCls)}">${escapeHtml(m.statusLabel)}</span>
@@ -6555,13 +7305,17 @@ function renderHealthMonitorSection(res) {
                 </div>
                 <div class="hm-baseline-band">
                     <div class="hm-band-track">
-                        <div class="hm-band-normal"></div>
+                        <div class="hm-band-normal"${normalBandStyle}></div>
                         ${m.zScore !== null ? `<div class="hm-band-dot" style="left: ${bandDotPct.toFixed(1)}%;"></div>` : ""}
                     </div>
                     <div class="hm-band-meta">
                         <span>${escapeHtml(bandText)}</span>
                         <span>${escapeHtml(zText)}</span>
                     </div>
+                </div>
+                <div class="hm-card-foot">
+                    <span class="hm-avail-chip tone-${m.availabilityStatus === "Tersedia" ? "pine" : (m.availabilityStatus === "Parsial" ? "ochre" : "fjord")}">${escapeHtml(m.availabilityStatus || "Tersedia")}</span>
+                    <span class="hm-drill-cue">Detail baseline &rarr;</span>
                 </div>
             </article>
         `;
@@ -6658,7 +7412,14 @@ function renderStrainRecoverySection(res) {
             recoveryScore: rec ? rec.score : null
         };
     });
-    const rows = currentRange > 0 ? combinedAll.slice(-currentRange) : combinedAll;
+    const activeDate = getActiveCycleDate();
+    let endIdx = combinedAll.length - 1;
+    if (activeDate) {
+        const foundIdx = combinedAll.findIndex(r => r && r.calendar_date === activeDate);
+        if (foundIdx >= 0) endIdx = foundIdx;
+    }
+    const startIdx = currentRange > 0 ? Math.max(0, endIdx - currentRange + 1) : 0;
+    const rows = combinedAll.slice(startIdx, endIdx + 1);
     const insights = res.insights || {};
 
     // ACWR & Pearson r cards
@@ -6667,7 +7428,7 @@ function renderStrainRecoverySection(res) {
     const acwrMetaEl = document.getElementById("acwrMetaText");
     if (acwrValEl) {
         acwrValEl.textContent = insights.acwr !== null && insights.acwr !== undefined
-            ? Number(insights.acwr).toFixed(2)
+            ? DashboardFormatters.formatNumber(insights.acwr, 2)
             : "--";
     }
     if (acwrBadgeEl) {
@@ -6678,15 +7439,15 @@ function renderStrainRecoverySection(res) {
         if (insights.acwr === null || insights.acwr === undefined) {
             acwrMetaEl.textContent = `Riwayat ${insights.dayCount || 0}/14 hari (butuh minimal 14 hari)`;
         } else {
-            const chronicLabel = insights.isPartialChronic ? `Kronis Parsial (${insights.dayCount}H)` : "Kronis 28H";
-            acwrMetaEl.textContent = `Akut 7H: ${insights.acuteMean} • ${chronicLabel}: ${insights.chronicMean}`;
+            const chronicLabel = insights.isPartialChronic ? `Kronis Parsial (${insights.dayCount} hari)` : "Kronis 28 hari";
+            acwrMetaEl.textContent = `Akut 7 hari: ${DashboardFormatters.formatNumber(insights.acuteMean, 1)} • ${chronicLabel}: ${DashboardFormatters.formatNumber(insights.chronicMean, 1)}`;
         }
     }
 
     const rValEl = document.getElementById("strainRecoveryPearsonVal");
     const rDescEl = document.getElementById("strainRecoveryPearsonDesc");
     const rNum = Number(insights.pearsonR || 0);
-    if (rValEl) rValEl.textContent = `r = ${rNum >= 0 ? "+" : ""}${rNum.toFixed(2)}`;
+    if (rValEl) rValEl.textContent = `r = ${rNum >= 0 ? "+" : ""}${DashboardFormatters.formatNumber(rNum, 2)}`;
     if (rDescEl) {
         const pairCount = Array.isArray(insights.pairs) ? insights.pairs.length : 0;
         rDescEl.textContent = pairCount >= 3
@@ -6694,8 +7455,13 @@ function renderStrainRecoverySection(res) {
             : "Menunggu minimal 3 pasangan hari berurutan";
     }
 
-    // Stress Monitor Panel
-    const sm = res.stressMonitor || null;
+    // Stress Monitor Panel (follows selectedCycleDate if set)
+    const activeDayForStress = (activeDate && dashboardData && Array.isArray(dashboardData.daily_history))
+        ? dashboardData.daily_history.find(d => d && d.calendar_date === activeDate)
+        : null;
+    const sm = (activeDayForStress && GarminAnalyticsEngine.computeStressMonitor)
+        ? GarminAnalyticsEngine.computeStressMonitor(activeDayForStress, dashboardData.daily_history || [])
+        : (res.stressMonitor || null);
     const smDateEl = document.getElementById("stressMonitorDateLabel");
     const smRatioEl = document.getElementById("stressPassiveRatioBadge");
     const smBarEl = document.getElementById("stressMonitorStackedBar");
@@ -6703,7 +7469,7 @@ function renderStrainRecoverySection(res) {
 
     if (sm && smDateEl) {
         smDateEl.textContent = sm.calendar_date
-            ? `Hari terbaru (${formatDateIndo(sm.calendar_date)}) • Activity stress dipisahkan dari stres pasif`
+            ? `Siklus ${DashboardFormatters.formatDateIndo(sm.calendar_date)} • Activity stress dipisahkan dari stres pasif`
             : "Memisahkan activity stress dari stres fisiologis pasif";
     }
 
@@ -6993,7 +7759,8 @@ function renderDailyJournalSection(res) {
     // Hydrate form ONLY if user is not currently typing or dirty (auto-polling protection)
     if (!isJournalFormActiveOrDirty()) {
         const dateInput = document.getElementById("journalDateInput");
-        const defaultDate = (res && res.latestDate)
+        const defaultDate = getActiveCycleDate()
+            || (res && res.latestDate)
             || (dashboardData && dashboardData.daily_history && dashboardData.daily_history[0] && dashboardData.daily_history[0].calendar_date)
             || formatLocalDateYMD(new Date());
         if (dateInput) {
@@ -7116,7 +7883,7 @@ function renderPerformanceAzmPill(res) {
     const pill = document.getElementById("perfWeeklyAzmPill");
     if (!pill || !res || !res.strainAzm || !res.strainAzm.weeklyAzm) return;
     const azm = res.strainAzm.weeklyAzm;
-    pill.textContent = `AZM Minggu Ini: ${azm.currentWeekAzm} / ${azm.target} • 7H: ${azm.rolling7Azm} AZM`;
+    pill.textContent = `AZM Minggu Ini: ${azm.currentWeekAzm} / ${azm.target} • 7 Hari Terakhir: ${azm.rolling7Azm} AZM`;
 }
 
 function setupFivePillarControls() {
@@ -7128,12 +7895,15 @@ function setupFivePillarControls() {
             const journalSec = document.getElementById("dailyJournalSection") || document.getElementById("journalCheckinForm");
             if (journalSec && typeof journalSec.scrollIntoView === "function") {
                 const isExplicitReduced = typeof document !== "undefined" && document.documentElement &&
-                    document.documentElement.getAttribute && document.documentElement.getAttribute("data-reduced-motion") === "true";
+                    typeof document.documentElement.getAttribute === "function" &&
+                    document.documentElement.getAttribute("data-reduced-motion") === "true";
                 journalSec.scrollIntoView({ behavior: isExplicitReduced ? "auto" : "smooth", block: "start" });
             }
             const noteInput = document.getElementById("journalNoteInput");
             if (noteInput && typeof noteInput.focus === "function") {
-                noteInput.focus();
+                try {
+                    noteInput.focus({ preventScroll: true });
+                } catch (e) { /* ignore */ }
             }
         });
     }
@@ -7380,6 +8150,891 @@ function setupFivePillarControls() {
     }
 }
 
+function syncOverflowMobileControls() {
+    if (typeof document === "undefined") return;
+    const menu = document.getElementById("headerOverflowMenu");
+    if (!menu || typeof menu.querySelector !== "function") return;
+
+    const syncSource = document.getElementById("syncStatusText");
+    const mobileSync = menu.querySelector("[data-mobile-sync-status]");
+    if (mobileSync && syncSource) {
+        mobileSync.textContent = syncSource.textContent || "Disinkronkan (Google Drive)";
+    }
+
+    const deviceEl = document.getElementById("deviceBadge");
+    const fageEl = document.getElementById("headerFitnessAge");
+    const mobileDeviceMeta = menu.querySelector("[data-mobile-device-meta]");
+    if (mobileDeviceMeta) {
+        const parts = [];
+        if (deviceEl && deviceEl.textContent) parts.push(deviceEl.textContent.trim());
+        if (fageEl && fageEl.textContent) parts.push(fageEl.textContent.trim());
+        if (parts.length > 0) {
+            mobileDeviceMeta.textContent = parts.join(" • ");
+        }
+    }
+
+    const mobileThemeLabel = menu.querySelector("[data-mobile-theme-label]");
+    if (mobileThemeLabel) {
+        const isDark = typeof isWhoopDarkTheme === "function"
+            ? isWhoopDarkTheme()
+            : safeLSGet("whoop_theme", "sandstone") === "whoop-dark";
+        mobileThemeLabel.textContent = isDark ? "Ganti Tema: Sandstone Light" : "Ganti Tema: WHOOP Dark";
+    }
+}
+
+function setupOverflowMenu() {
+    if (typeof document === "undefined") return;
+    const btn = document.getElementById("headerOverflowBtn");
+    const menu = document.getElementById("headerOverflowMenu");
+    if (!btn || !menu) return;
+    if (menu.dataset && menu.dataset.overflowBound === "true") {
+        syncOverflowMobileControls();
+        return;
+    }
+    if (menu.dataset) menu.dataset.overflowBound = "true";
+
+    const closeMenu = (restoreFocus = false) => {
+        menu.hidden = true;
+        if (typeof btn.setAttribute === "function") {
+            btn.setAttribute("aria-expanded", "false");
+        }
+        if (restoreFocus && typeof btn.focus === "function") {
+            btn.focus();
+        }
+    };
+
+    syncOverflowMobileControls();
+
+    btn.addEventListener("click", (e) => {
+        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+        const willOpen = Boolean(menu.hidden);
+        if (willOpen) {
+            syncOverflowMobileControls();
+        }
+        menu.hidden = !willOpen;
+        if (typeof btn.setAttribute === "function") {
+            btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        }
+    });
+
+    const handleOutsideClose = (e) => {
+        if (menu.hidden) return;
+        const target = e && e.target;
+        if (target && ((typeof menu.contains === "function" && menu.contains(target)) || (typeof btn.contains === "function" && btn.contains(target)))) {
+            return;
+        }
+        closeMenu(false);
+    };
+
+    if (typeof document.addEventListener === "function") {
+        document.addEventListener("click", handleOutsideClose);
+        document.addEventListener("pointerdown", handleOutsideClose);
+        document.addEventListener("keydown", (e) => {
+            if (e && e.key === "Escape" && !menu.hidden) {
+                closeMenu(true);
+            }
+        });
+    }
+
+    const exportBtn = document.getElementById("exportSnapshotBtn");
+    if (exportBtn) {
+        exportBtn.addEventListener("click", () => closeMenu(false));
+    }
+
+    const mobileRefreshBtn = typeof menu.querySelector === "function"
+        ? menu.querySelector('[data-mobile-action="refresh"]')
+        : null;
+    if (mobileRefreshBtn) {
+        mobileRefreshBtn.addEventListener("click", () => {
+            closeMenu(false);
+            const refreshBtn = document.getElementById("refreshBtn");
+            if (refreshBtn && typeof refreshBtn.click === "function") {
+                refreshBtn.click();
+            }
+        });
+    }
+
+    const mobileThemeBtn = typeof menu.querySelector === "function"
+        ? menu.querySelector('[data-mobile-action="theme"]')
+        : null;
+    if (mobileThemeBtn) {
+        mobileThemeBtn.addEventListener("click", () => {
+            const themeBtn = document.getElementById("themeToggleBtn");
+            if (themeBtn && typeof themeBtn.click === "function") {
+                themeBtn.click();
+            }
+            syncOverflowMobileControls();
+            closeMenu(false);
+        });
+    }
+}
+
+function attachModalAccessibility(modal, closeBtn, onCloseCallback = null) {
+    if (!modal || modal._a11yBound) return;
+    modal._a11yBound = true;
+    modal._prevFocus = null;
+
+    const closeModal = (restoreFocus = true) => {
+        modal.classList.remove("is-open", "active");
+        modal.setAttribute("aria-hidden", "true");
+        if (typeof document !== "undefined" && document.body) {
+            document.body.classList.remove("modal-open");
+        }
+        const prev = modal._prevFocus;
+        modal._prevFocus = null;
+        if (restoreFocus && prev && prev.isConnected && typeof prev.focus === "function") {
+            prev.focus();
+        }
+        if (typeof onCloseCallback === "function") {
+            onCloseCallback();
+        }
+    };
+
+    modal._openModalA11y = () => {
+        modal._prevFocus = (typeof document !== "undefined") ? document.activeElement : null;
+        modal.classList.add("is-open", "active");
+        modal.setAttribute("aria-hidden", "false");
+        if (typeof document !== "undefined" && document.body) {
+            document.body.classList.add("modal-open");
+        }
+        if (closeBtn && typeof closeBtn.focus === "function") {
+            setTimeout(() => closeBtn.focus(), 40);
+        }
+    };
+    modal._closeModalA11y = closeModal;
+
+    if (closeBtn) {
+        closeBtn.addEventListener("click", () => closeModal(true));
+    }
+    modal.addEventListener("click", (e) => {
+        if (e && e.target === modal) closeModal(true);
+    });
+    modal.addEventListener("keydown", (e) => {
+        if (!modal.classList.contains("is-open")) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            closeModal(true);
+            return;
+        }
+        if (e.key === "Tab") {
+            const rawFocusables = modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            const focusables = Array.from(rawFocusables || []).filter(el => !el.disabled && el.offsetParent !== null);
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            const active = document.activeElement;
+            if (!modal.contains(active)) {
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+            } else if (e.shiftKey && active === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && active === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+    });
+}
+
+function setupRecoveryMethodModal() {
+    const openBtn = document.getElementById("recoveryMethodInfoBtn");
+    const modal = document.getElementById("recoveryMethodModal");
+    const closeBtn = document.getElementById("recoveryMethodCloseBtn");
+    if (!modal) return;
+
+    attachModalAccessibility(modal, closeBtn);
+    if (openBtn) {
+        openBtn.addEventListener("click", (e) => {
+            if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+            if (typeof modal._openModalA11y === "function") modal._openModalA11y();
+        });
+    }
+}
+
+function renderActivityGoalEvaluation(activity, goalKey = null) {
+    const selectEl = document.getElementById("modalGoalSelect");
+    const bodyEl = document.getElementById("modalGoalEvalBody");
+    if (!bodyEl || !activity || typeof GarminAnalyticsEngine === "undefined" || !GarminAnalyticsEngine.evaluateActivityAgainstGoal) return;
+
+    const hrZones = dashboardData ? dashboardData.hr_zones_profile : null;
+    const evalRes = GarminAnalyticsEngine.evaluateActivityAgainstGoal(activity, goalKey, hrZones);
+
+    if (selectEl) {
+        const optsHtml = evalRes.availableGoals.map(g =>
+            `<option value="${escapeHtml(g.key)}"${g.key === evalRes.selectedGoal ? " selected" : ""}>${escapeHtml(g.label)}</option>`
+        ).join("");
+        if (selectEl.innerHTML !== optsHtml) selectEl.innerHTML = optsHtml;
+        selectEl.value = evalRes.selectedGoal;
+
+        if (!selectEl.dataset.goalBound) {
+            selectEl.dataset.goalBound = "true";
+            selectEl.addEventListener("change", () => {
+                if (!dashboardData || !Array.isArray(dashboardData.activities) || currentModalActivityId === null) return;
+                const activeAct = dashboardData.activities.find(x => String(x.activity_id) === String(currentModalActivityId));
+                if (activeAct) {
+                    renderActivityGoalEvaluation(activeAct, selectEl.value);
+                }
+            });
+        }
+    }
+
+    const toneCls = toneClassFromToken(evalRes.statusTone);
+    const durLong = evalRes.durationSec > 0 ? DashboardFormatters.formatDuration(evalRes.durationSec, "long") : "-";
+    const strainStr = DashboardFormatters.formatNumber(evalRes.sessionStrain, 1);
+
+    if (evalRes.isStrength) {
+        const hrStr = evalRes.avgHr ? `${Math.round(evalRes.avgHr)} bpm` : "-";
+        const maxHrStr = evalRes.maxHr ? `${Math.round(evalRes.maxHr)} bpm` : "-";
+        bodyEl.innerHTML = `
+            <div class="modal-goal-summary-row">
+                <span class="modal-goal-pill ${escapeHtml(toneCls)}">${escapeHtml(evalRes.statusLabel)}</span>
+                <span class="modal-goal-meta">Durasi ${escapeHtml(durLong)} &bull; Avg/Max HR ${escapeHtml(hrStr)} / ${escapeHtml(maxHrStr)} &bull; Strain ${escapeHtml(strainStr)}</span>
+            </div>
+            <div class="modal-goal-strength-note">${escapeHtml(evalRes.loadNote)}</div>
+            <div class="modal-goal-tip-box">
+                <strong>Saran Sesi Berikutnya:</strong>
+                <p>${escapeHtml(evalRes.nextSessionTip)}</p>
+            </div>
+        `;
+        return;
+    }
+
+    const zoneRowsHtml = evalRes.zones.map(z => {
+        const isOut = evalRes.outTargetZones.includes(z.zone);
+        const durZ = z.seconds !== null ? DashboardFormatters.formatDuration(z.seconds, "compact") : (evalRes.estimatedAvgZone === z.zone ? "Est." : "0m");
+        return `
+            <div class="modal-goal-z-row${isOut && z.pct > 0 ? " is-out-target" : ""}">
+                <span class="modal-goal-z-lbl"><i class="hr-z-dot z${z.zone}"></i>Z${z.zone}</span>
+                <div class="modal-goal-z-track"><div class="modal-goal-z-fill z${z.zone}" style="width: ${z.pct}%;"></div></div>
+                <span class="modal-goal-z-val">${z.pct}% (${escapeHtml(durZ)})</span>
+            </div>
+        `;
+    }).join("");
+
+    bodyEl.innerHTML = `
+        <div class="modal-goal-summary-row">
+            <span class="modal-goal-pill ${escapeHtml(toneCls)}">${escapeHtml(evalRes.statusLabel)}</span>
+            <span class="modal-goal-meta">Sesuai target (${escapeHtml(evalRes.selectedGoalLabel)}): <strong>${evalRes.inTargetPct}%</strong> &bull; Strain ${escapeHtml(strainStr)}</span>
+        </div>
+        <div class="modal-goal-out-alert${evalRes.outTargetPct > 0 ? " has-out" : ""}">
+            ${escapeHtml(evalRes.outTargetSummary)}
+        </div>
+        <div class="modal-goal-z-grid">${zoneRowsHtml}</div>
+        <div class="modal-goal-tip-box">
+            <strong>Saran Sesi Berikutnya:</strong>
+            <p>${escapeHtml(evalRes.nextSessionTip)}</p>
+        </div>
+    `;
+}
+
+function setupRecoveryFlowModal() {
+    const card = document.getElementById("cmdRecoveryCard");
+    const modal = document.getElementById("recoveryFlowModal");
+    const closeBtn = document.getElementById("recoveryFlowCloseBtn");
+    const jumpStrainBtn = document.getElementById("flowJumpToStrain");
+    const jumpSleepBtn = document.getElementById("flowJumpToSleep");
+    if (!modal) return;
+
+    attachModalAccessibility(modal, closeBtn);
+
+    if (card && !card._flowBound) {
+        card._flowBound = true;
+        card.addEventListener("click", (e) => {
+            if (e && e.target && typeof e.target.closest === "function") {
+                if (e.target.closest('button, a, [role="group"], input, select')) return;
+            }
+            openRecoveryFlowModal(getActiveCycleDate());
+        });
+        card.addEventListener("keydown", (e) => {
+            if (e && (e.key === "Enter" || e.key === " ")) {
+                if (e.target && typeof e.target.closest === "function" && e.target.closest('button, a, [role="group"], input, select')) return;
+                e.preventDefault();
+                openRecoveryFlowModal(getActiveCycleDate());
+            }
+        });
+    }
+
+    const scrollAndFocus = (targetId) => {
+        if (typeof modal._closeModalA11y === "function") {
+            modal._closeModalA11y(false);
+        }
+        const target = document.getElementById(targetId);
+        if (!target) return;
+        const isReduced = typeof document !== "undefined" && document.documentElement &&
+            document.documentElement.getAttribute && document.documentElement.getAttribute("data-reduced-motion") === "true";
+        if (typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({ behavior: isReduced ? "auto" : "smooth", block: "center" });
+        }
+        setTimeout(() => {
+            if (typeof target.focus === "function") {
+                target.focus({ preventScroll: true });
+            }
+        }, isReduced ? 20 : 250);
+    };
+
+    if (jumpStrainBtn) {
+        jumpStrainBtn.addEventListener("click", () => scrollAndFocus("cmdStrainCard"));
+    }
+    if (jumpSleepBtn) {
+        jumpSleepBtn.addEventListener("click", () => scrollAndFocus("whoopSleepPlanner"));
+    }
+}
+
+function openRecoveryFlowModal(dateStr = null) {
+    const modal = document.getElementById("recoveryFlowModal");
+    if (!modal || !dashboardData || typeof GarminAnalyticsEngine === "undefined") return;
+
+    const res = latestAnalyticsResult || GarminAnalyticsEngine.analyzeAll(dashboardData, null, {
+        rangeDays: currentRange,
+        recoveryMode: selectedRecoveryModel
+    });
+    const activeDate = dateStr || getActiveCycleDate() || res.latestDate;
+    const rec = (activeDate && res.recovery && res.recovery.byDate && res.recovery.byDate[activeDate])
+        ? res.recovery.byDate[activeDate]
+        : (res.recovery ? res.recovery.latest : null);
+    const strainObj = (activeDate && res.strainAzm && res.strainAzm.byDate && res.strainAzm.byDate[activeDate])
+        ? res.strainAzm.byDate[activeDate]
+        : (res.strainAzm ? res.strainAzm.latest : null);
+    const sleepObj = (activeDate && res.sleepCoaching && res.sleepCoaching.byDate && res.sleepCoaching.byDate[activeDate])
+        ? res.sleepCoaching.byDate[activeDate]
+        : (res.sleepCoaching ? res.sleepCoaching.latest : null);
+    const hmDay = (activeDate && res.healthMonitor && res.healthMonitor.byDate && res.healthMonitor.byDate[activeDate])
+        ? res.healthMonitor.byDate[activeDate]
+        : (res.healthMonitor ? res.healthMonitor.latest : null);
+    const dayMetrics = GarminAnalyticsEngine.getMetricsForDate
+        ? GarminAnalyticsEngine.getMetricsForDate(activeDate, dashboardData, res)
+        : null;
+
+    const isWhoopPure = selectedRecoveryModel !== "hybrid";
+    const cycleBadgeEl = document.getElementById("flowCycleBadge");
+    if (cycleBadgeEl) {
+        cycleBadgeEl.textContent = `${DashboardFormatters.formatDateIndo(activeDate)} • ${isWhoopPure ? "WHOOP Biometric" : "Hybrid Garmin"}`;
+    }
+
+    const scoreVal = rec && rec.score !== null && rec.score !== undefined ? Math.round(Number(rec.score)) : null;
+    const tone = getScoreTone(scoreVal);
+    const dayStrain = strainObj && strainObj.dayStrain !== null && strainObj.dayStrain !== undefined ? Number(strainObj.dayStrain) : 0;
+    const optRange = (scoreVal !== null && strainObj && strainObj.optimalRange)
+        ? strainObj.optimalRange
+        : (scoreVal !== null ? GarminAnalyticsEngine.computeOptimalStrainRange(scoreVal, dayStrain) : null);
+    const tonightMin = (sleepObj && sleepObj.sleepNeededTonightMin !== undefined && sleepObj.sleepNeededTonightMin !== null)
+        ? sleepObj.sleepNeededTonightMin
+        : ((res.sleepCoaching && res.sleepCoaching.tonightNeededMin) ? res.sleepCoaching.tonightNeededMin : 450);
+
+    const heroStrip = document.getElementById("flowHeroStrip");
+    if (heroStrip) {
+        const recValStr = scoreVal !== null ? `${scoreVal}%` : "-";
+        const targetStrainStr = optRange
+            ? `${DashboardFormatters.formatNumber(optRange.min, 1)}–${DashboardFormatters.formatNumber(optRange.max, 1)}`
+            : "Belum Tersedia";
+        const sleepNeedStr = formatMinutesHM(tonightMin);
+        heroStrip.innerHTML = `
+            <div class="flow-hero-step">
+                <span class="flow-step-lbl">1. Recovery Pagi</span>
+                <strong class="flow-step-val ${escapeHtml(tone.cssClass)}">${escapeHtml(recValStr)}</strong>
+                <span class="flow-step-sub">${escapeHtml(scoreVal !== null ? tone.label : "Data Tidak Lengkap")}</span>
+            </div>
+            <div class="flow-hero-arrow" aria-hidden="true">&rarr;</div>
+            <div class="flow-hero-step">
+                <span class="flow-step-lbl">2. Target Strain</span>
+                <strong class="flow-step-val">${escapeHtml(targetStrainStr)}</strong>
+                <span class="flow-step-sub">Tercapai ${escapeHtml(DashboardFormatters.formatNumber(dayStrain, 1))} / 21</span>
+            </div>
+            <div class="flow-hero-arrow" aria-hidden="true">&rarr;</div>
+            <div class="flow-hero-step">
+                <span class="flow-step-lbl">3. Kebutuhan Tidur</span>
+                <strong class="flow-step-val">${escapeHtml(sleepNeedStr)}</strong>
+                <span class="flow-step-sub">Malam ini (termasuk beban hari ini)</span>
+            </div>
+        `;
+    }
+
+    const comps = rec && rec.components ? rec.components : {};
+    const hmMetrics = hmDay && hmDay.metrics ? hmDay.metrics : {};
+    const driversGrid = document.getElementById("flowDriversGrid");
+    if (driversGrid) {
+        const drivers = [
+            {
+                name: "HRV Overnight",
+                weight: isWhoopPure ? "45%" : "30%",
+                avail: Boolean(comps.hrv && comps.hrv.available),
+                valStr: (comps.hrv && comps.hrv.available) ? `${DashboardFormatters.formatNumber(Math.round(comps.hrv.value), 0)} ms` : "-",
+                baseStr: (comps.hrv && comps.hrv.baselineMean !== null && comps.hrv.baselineMean !== undefined)
+                    ? `Baseline 28 hari: ${DashboardFormatters.formatNumber(comps.hrv.baselineMean, 1)} ms`
+                    : (hmMetrics.hrv && hmMetrics.hrv.baselineMean !== null ? `Baseline 28 hari: ${DashboardFormatters.formatNumber(hmMetrics.hrv.baselineMean, 1)} ms` : "Baseline belum cukup"),
+                score: (comps.hrv && comps.hrv.available) ? comps.hrv.score : null,
+                missingReason: "Data HRV malam tidak tersedia pada tanggal ini"
+            },
+            {
+                name: "RHR (Resting HR)",
+                weight: isWhoopPure ? "30%" : "25%",
+                avail: Boolean(comps.rhr && comps.rhr.available),
+                valStr: (comps.rhr && comps.rhr.available) ? `${DashboardFormatters.formatNumber(Math.round(comps.rhr.value), 0)} bpm` : "-",
+                baseStr: (comps.rhr && comps.rhr.baselineMean !== null && comps.rhr.baselineMean !== undefined)
+                    ? `Baseline 28 hari: ${DashboardFormatters.formatNumber(comps.rhr.baselineMean, 1)} bpm`
+                    : (hmMetrics.rhr && hmMetrics.rhr.baselineMean !== null ? `Baseline 28 hari: ${DashboardFormatters.formatNumber(hmMetrics.rhr.baselineMean, 1)} bpm` : "Baseline belum cukup"),
+                score: (comps.rhr && comps.rhr.available) ? comps.rhr.score : null,
+                missingReason: "Data Resting HR tidak tersedia pada tanggal ini"
+            },
+            {
+                name: "Kualitas & Durasi Tidur",
+                weight: isWhoopPure ? "20%" : "25%",
+                avail: Boolean(comps.sleep && comps.sleep.available),
+                valStr: (comps.sleep && comps.sleep.available)
+                    ? `Skor ${Math.round(comps.sleep.value)}${comps.sleep.sleepPerfPct !== null && comps.sleep.sleepPerfPct !== undefined ? ` (${Math.round(comps.sleep.sleepPerfPct)}% keb.)` : ""}`
+                    : "-",
+                baseStr: (dayMetrics && dayMetrics.actualSleepSec)
+                    ? `Tidur aktual: ${DashboardFormatters.formatDuration(dayMetrics.actualSleepSec, "compact")} (target 7j 30m)`
+                    : "Target dasar: 7j 30m",
+                score: (comps.sleep && comps.sleep.available) ? comps.sleep.score : null,
+                missingReason: "Skor/durasi tidur malam tidak tersedia"
+            },
+            {
+                name: "Body Battery Bangun",
+                weight: isWhoopPure ? "0% (Mode WHOOP)" : "15%",
+                avail: Boolean(comps.bb && comps.bb.available),
+                valStr: (comps.bb && comps.bb.available) ? `${Math.round(comps.bb.value)}/100` : "-",
+                baseStr: isWhoopPure ? "Aktif jika beralih ke mode Hybrid Garmin" : "Energi saat bangun pagi (bb_wake)",
+                score: (comps.bb && comps.bb.available) ? comps.bb.score : null,
+                missingReason: "bb_wake tidak tercatat pada tanggal ini"
+            },
+            {
+                name: "Stres Fisiologis",
+                weight: "5%",
+                avail: Boolean(comps.stress && comps.stress.available),
+                valStr: (comps.stress && comps.stress.available) ? `${Math.round(comps.stress.value)} pt` : "-",
+                baseStr: (hmMetrics.sleep_stress && hmMetrics.sleep_stress.baselineMean !== null)
+                    ? `Baseline 28 hari: ${DashboardFormatters.formatNumber(hmMetrics.sleep_stress.baselineMean, 1)} pt`
+                    : "Skala 0–100 (lebih rendah lebih baik)",
+                score: (comps.stress && comps.stress.available) ? comps.stress.score : null,
+                missingReason: "Data stres tidak tersedia pada tanggal ini"
+            }
+        ];
+
+        driversGrid.innerHTML = drivers.map(d => {
+            const drvTone = getScoreTone(d.score);
+            const scoreBadge = d.score !== null ? `Skor ${d.score}/100` : "Kosong";
+            return `
+                <article class="flow-driver-card">
+                    <div class="flow-driver-top">
+                        <span class="flow-driver-name">${escapeHtml(d.name)}</span>
+                        <span class="flow-driver-weight">Bobot ${escapeHtml(d.weight)}</span>
+                    </div>
+                    <div class="flow-driver-mid">
+                        <strong class="flow-driver-val">${escapeHtml(d.valStr)}</strong>
+                        <span class="flow-driver-score ${escapeHtml(drvTone.cssClass)}">${escapeHtml(scoreBadge)}</span>
+                    </div>
+                    <div class="flow-driver-sub">${escapeHtml(d.avail ? d.baseStr : d.missingReason)}</div>
+                </article>
+            `;
+        }).join("");
+    }
+
+    const impactBody = document.getElementById("flowSessionImpactBody");
+    if (impactBody) {
+        const allActs = Array.isArray(dashboardData.activities) ? dashboardData.activities : [];
+        const dayActs = allActs.filter(a => {
+            const dt = a && (a.calendar_date || (a.start_time_local ? String(a.start_time_local).slice(0, 10) : null));
+            return dt === activeDate;
+        });
+
+        const hrZones = dashboardData ? dashboardData.hr_zones_profile : null;
+        const strainDeltaText = optRange
+            ? (dayStrain < optRange.min
+                ? `Tersisa ${DashboardFormatters.formatNumber(optRange.min - dayStrain, 1)} menuju batas bawah optimal (${DashboardFormatters.formatNumber(optRange.min, 1)}–${DashboardFormatters.formatNumber(optRange.max, 1)}).`
+                : (dayStrain <= optRange.max
+                    ? `Berada dalam rentang target optimal (${DashboardFormatters.formatNumber(optRange.min, 1)}–${DashboardFormatters.formatNumber(optRange.max, 1)}).`
+                    : `Surplus +${DashboardFormatters.formatNumber(dayStrain - optRange.max, 1)} di atas batas atas optimal (${DashboardFormatters.formatNumber(optRange.max, 1)}).`))
+            : "Rentang target optimal belum tersedia karena skor Recovery tidak lengkap.";
+
+        const extraStrainMin = (sleepObj && sleepObj.strainExtraMin !== undefined && sleepObj.strainExtraMin !== null)
+            ? Math.round(Number(sleepObj.strainExtraMin))
+            : Math.round(Math.min(45, Math.max(0, (dayStrain - 10) * 4.5)));
+        const debtMin = sleepObj && sleepObj.sleepDebtMin ? Math.round(Number(sleepObj.sleepDebtMin)) : 0;
+        const debtRepayMin = (sleepObj && sleepObj.debtRepaymentMin !== undefined && sleepObj.debtRepaymentMin !== null)
+            ? Math.round(Number(sleepObj.debtRepaymentMin))
+            : Math.round(debtMin * 0.35);
+        const coach = GarminAnalyticsEngine.computeStrainWorkoutCoach
+            ? GarminAnalyticsEngine.computeStrainWorkoutCoach(dayStrain, optRange, strainObj ? strainObj.rawLoad : null, rec)
+            : null;
+
+        let sessionsHtml = "";
+        if (dayActs.length > 0) {
+            sessionsHtml = `<div class="flow-session-list">${dayActs.map(a => {
+                const st = GarminAnalyticsEngine.computeActivityStrainSummary
+                    ? GarminAnalyticsEngine.computeActivityStrainSummary(a, null, hrZones)
+                    : { sessionStrain: 0, colorToken: "--accent-fjord" };
+                const stTone = toneClassFromToken(st.colorToken);
+                const durS = a.duration_sec ? DashboardFormatters.formatDuration(a.duration_sec, "long") : "-";
+                const hrS = a.avg_hr ? `Avg HR ${Math.round(a.avg_hr)} bpm` : "";
+                return `
+                    <div class="flow-session-item">
+                        <div>
+                            <strong class="flow-session-name">${escapeHtml(a.activity_name || a.activity_type || "Latihan")}</strong>
+                            <div class="flow-session-meta">${escapeHtml(durS)}${hrS ? " • " + escapeHtml(hrS) : ""}</div>
+                        </div>
+                        <span class="act-strain-badge ${escapeHtml(stTone)}">${escapeHtml(DashboardFormatters.formatNumber(st.sessionStrain, 1))} Strain</span>
+                    </div>
+                `;
+            }).join("")}</div>`;
+        } else {
+            sessionsHtml = `<p class="flow-no-session-note">Belum ada sesi latihan terstruktur pada ${escapeHtml(DashboardFormatters.formatDateIndo(activeDate))}; nilai Strain mencerminkan beban pasif harian.</p>`;
+        }
+
+        impactBody.innerHTML = `
+            <div class="flow-impact-summary">
+                <div class="flow-impact-row">
+                    <span>Progres Day Strain:</span>
+                    <strong>${escapeHtml(DashboardFormatters.formatNumber(dayStrain, 1))} / 21</strong>
+                </div>
+                <p class="flow-impact-desc">${escapeHtml(strainDeltaText)}</p>
+                ${sessionsHtml}
+                <div class="flow-sleep-update-box">
+                    <strong>Dampak ke Kebutuhan Tidur Malam Ini:</strong>
+                    <p>Beban Strain hari ini menambah <strong>+${extraStrainMin} menit</strong> ke kebutuhan tidur malam ini${debtMin > 0 ? ` (ditambah pelunasan sleep debt +${debtRepayMin} menit)` : ""}, sehingga total target menjadi <strong>${escapeHtml(formatMinutesHM(tonightMin))}</strong>.${coach ? " " + escapeHtml(coach.guidance) : ""}</p>
+                </div>
+            </div>
+        `;
+    }
+
+    if (typeof modal._openModalA11y === "function") {
+        modal._openModalA11y();
+    }
+}
+
+function setupReadinessBaselineModal() {
+    const grid = document.getElementById("healthMonitorCardsGrid");
+    const modal = document.getElementById("readinessBaselineModal");
+    const closeBtn = document.getElementById("readinessBaselineCloseBtn");
+    if (!modal) return;
+
+    attachModalAccessibility(modal, closeBtn);
+
+    if (grid && !grid._hmBound) {
+        grid._hmBound = true;
+        grid.addEventListener("click", (e) => {
+            const card = e && e.target && typeof e.target.closest === "function"
+                ? e.target.closest(".hm-card[data-hm-metric]")
+                : null;
+            if (card) {
+                openReadinessBaselineModal(card.getAttribute("data-hm-metric"), card.getAttribute("data-hm-date") || getActiveCycleDate());
+            }
+        });
+        grid.addEventListener("keydown", (e) => {
+            if (e && (e.key === "Enter" || e.key === " ")) {
+                const card = e.target && typeof e.target.closest === "function"
+                    ? e.target.closest(".hm-card[data-hm-metric]")
+                    : null;
+                if (card) {
+                    e.preventDefault();
+                    openReadinessBaselineModal(card.getAttribute("data-hm-metric"), card.getAttribute("data-hm-date") || getActiveCycleDate());
+                }
+            }
+        });
+    }
+}
+
+function openReadinessBaselineModal(metricKey, dateStr = null) {
+    const modal = document.getElementById("readinessBaselineModal");
+    if (!modal || !dashboardData || typeof GarminAnalyticsEngine === "undefined") return;
+
+    const res = latestAnalyticsResult || GarminAnalyticsEngine.analyzeAll(dashboardData, null, {
+        rangeDays: currentRange,
+        recoveryMode: selectedRecoveryModel
+    });
+    const activeDate = dateStr || getActiveCycleDate() || res.latestDate;
+    const hmRow = (activeDate && res.healthMonitor && res.healthMonitor.byDate && res.healthMonitor.byDate[activeDate])
+        ? res.healthMonitor.byDate[activeDate]
+        : (res.healthMonitor ? res.healthMonitor.latest : null);
+    if (!hmRow || !hmRow.metrics || !hmRow.metrics[metricKey]) return;
+
+    const m = hmRow.metrics[metricKey];
+    const badgeEl = document.getElementById("readinessMetricBadge");
+    const titleEl = document.getElementById("readinessBaselineModalTitle");
+    const subEl = document.getElementById("readinessBaselineSubtitle");
+    const gridEl = document.getElementById("readiness4ElemGrid");
+    const provEl = document.getElementById("readinessProvenanceBox");
+
+    if (badgeEl) badgeEl.textContent = `${m.label} • ${DashboardFormatters.formatDateIndo(activeDate)}`;
+    if (titleEl) titleEl.textContent = `Rincian Baseline: ${m.label}`;
+    if (subEl) subEl.textContent = `Evaluasi kesiapan 4 elemen terhadap rolling baseline 28 hari`;
+
+    const hasVal = m.value !== null && m.value !== undefined;
+    const valWithUnit = hasVal
+        ? `${DashboardFormatters.formatNumber(m.value, Number.isInteger(Number(m.value)) ? 0 : 1)}${m.unit === "%" ? "%" : " " + m.unit}`
+        : "-";
+
+    const isOneTailedLowBad = m.direction === "one_tailed_low_bad" || m.key === "spo2";
+    let baselinePosText = m.statusLabel;
+    let normalRangeStr = "--";
+    if (m.bandLow !== null && m.bandHigh !== null && m.zScore !== null) {
+        const zStr = `${Number(m.zScore) >= 0 ? "+" : ""}${DashboardFormatters.formatNumber(m.zScore, 2)}`;
+        normalRangeStr = isOneTailedLowBad
+            ? `Batas bawah >= ${DashboardFormatters.formatNumber(m.bandLow, 1)}% (one-tailed; lebih tinggi baik)`
+            : `${DashboardFormatters.formatNumber(m.bandLow, 1)}–${DashboardFormatters.formatNumber(m.bandHigh, 1)} ${m.unit}`;
+        baselinePosText = `${m.statusLabel} (z = ${zStr}, rata-rata ${DashboardFormatters.formatNumber(m.baselineMean, 1)} ${m.unit})`;
+    } else if (m.status === "calibrating") {
+        baselinePosText = `Kalibrasi baseline (${m.historyCount}/5 hari minimal)`;
+    }
+
+    const availStatus = m.availabilityStatus || (hasVal ? "Tersedia" : "Data Kosong");
+    const availTone = availStatus === "Tersedia" ? "tone-pine" : (availStatus === "Parsial" ? "tone-ochre" : "tone-oxblood");
+    const availExplain = availStatus === "Tersedia"
+        ? `Sumber primer tersedia dengan ${m.historyCount} hari pembanding valid.`
+        : (availStatus === "Parsial"
+            ? (m.provenance && m.provenance.isFallback
+                ? "Sumber primer tidur tidak tersedia; menggunakan fallback harian."
+                : `Data baseline baru terkumpul ${m.historyCount}/5 hari minimal.`)
+            : "Sensor maupun nilai fallback tidak tercatat pada tanggal ini.");
+
+    if (gridEl) {
+        gridEl.innerHTML = `
+            <article class="readiness-elem-card">
+                <span class="readiness-elem-lbl">1. Nilai Aktual</span>
+                <strong class="readiness-elem-val">${escapeHtml(valWithUnit)}</strong>
+                <span class="readiness-elem-sub">Tanggal siklus: ${escapeHtml(DashboardFormatters.formatDateIndo(activeDate))}</span>
+            </article>
+            <article class="readiness-elem-card">
+                <span class="readiness-elem-lbl">2. Periode Pembanding</span>
+                <strong class="readiness-elem-val is-compact">${escapeHtml(m.baselineRangeLabel || "28 hari terakhir")}</strong>
+                <span class="readiness-elem-sub">Sampel valid: ${m.historyCount} dari 28 hari sebelumnya</span>
+            </article>
+            <article class="readiness-elem-card">
+                <span class="readiness-elem-lbl">3. Posisi vs Baseline Pribadi</span>
+                <strong class="readiness-elem-val is-compact ${escapeHtml(toneClassFromToken(m.colorToken))}">${escapeHtml(baselinePosText)}</strong>
+                <span class="readiness-elem-sub">Rentang normal: ${escapeHtml(normalRangeStr)}</span>
+            </article>
+            <article class="readiness-elem-card">
+                <span class="readiness-elem-lbl">4. Status Ketersediaan Data</span>
+                <div class="readiness-avail-row">
+                    <span class="hm-avail-chip ${escapeHtml(availTone)}">${escapeHtml(availStatus)}</span>
+                </div>
+                <span class="readiness-elem-sub">${escapeHtml(availExplain)}</span>
+            </article>
+        `;
+    }
+
+    if (provEl) {
+        const provLabel = (m.provenance && m.provenance.sourceLabel) ? m.provenance.sourceLabel : "Sumber telemetri Garmin";
+        const isFallback = Boolean(m.provenance && m.provenance.isFallback);
+        provEl.className = `readiness-provenance-box${isFallback ? " is-fallback" : ""}`;
+        provEl.innerHTML = `
+            <strong>Asal Data &amp; Transparansi Sensor:</strong>
+            <p>${escapeHtml(provLabel)}</p>
+        `;
+    }
+
+    if (typeof modal._openModalA11y === "function") {
+        modal._openModalA11y();
+    }
+}
+
+function openDrawerForTarget(targetEl) {
+    if (!targetEl) return false;
+    let opened = false;
+    const drawersToOpen = [];
+    const tagName = targetEl.tagName ? String(targetEl.tagName).toLowerCase() : "";
+    if (tagName === "details" && targetEl.classList && targetEl.classList.contains("hub-drawer")) {
+        drawersToOpen.push(targetEl);
+    }
+    if (typeof targetEl.closest === "function") {
+        const parentDrawer = targetEl.closest("details.hub-drawer");
+        if (parentDrawer && !drawersToOpen.includes(parentDrawer)) {
+            drawersToOpen.push(parentDrawer);
+        }
+    }
+    drawersToOpen.forEach(drawer => {
+        if (!drawer.open) {
+            drawer.open = true;
+            if (typeof drawer.setAttribute === "function") {
+                drawer.setAttribute("open", "");
+            }
+            opened = true;
+        }
+        if (drawer.dataset) {
+            drawer.dataset.userToggled = "true";
+        }
+    });
+    if (opened) {
+        resizeChartsSafely([
+            stepsChart,
+            bodyBatteryChart,
+            sleepChart,
+            rhrChart,
+            recoveryCorrelationChart,
+            sleepArchitectureChart,
+            sleepDebtChart,
+            strainRecoveryChart,
+            trainingLoadScatterChart
+        ]);
+    }
+    return opened;
+}
+
+function navigateToJumpTarget(hashStr) {
+    if (typeof document === "undefined" || !hashStr || typeof hashStr !== "string") return false;
+    const cleanId = hashStr.startsWith("#") ? hashStr.slice(1) : hashStr;
+    if (!cleanId) return false;
+    const targetEl = document.getElementById(cleanId);
+    if (!targetEl) return false;
+
+    openDrawerForTarget(targetEl);
+
+    const isReduced = document.documentElement &&
+        typeof document.documentElement.getAttribute === "function" &&
+        document.documentElement.getAttribute("data-reduced-motion") === "true";
+
+    if (typeof targetEl.scrollIntoView === "function") {
+        targetEl.scrollIntoView({ behavior: isReduced ? "auto" : "smooth", block: "start" });
+    }
+    try {
+        if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+            history.replaceState(null, "", `#${cleanId}`);
+        }
+    } catch (e) {}
+    return true;
+}
+
+function setupJumpLinks() {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    const links = document.querySelectorAll('.tab-jump-links a.jump-link-pill[href^="#"]');
+    if (links && typeof links.forEach === "function") {
+        links.forEach(link => {
+            if (link.dataset && link.dataset.jumpBound === "true") return;
+            if (link.dataset) link.dataset.jumpBound = "true";
+            link.addEventListener("click", (e) => {
+                const href = typeof link.getAttribute === "function" ? link.getAttribute("href") : "";
+                if (!href || !href.startsWith("#")) return;
+                const targetId = href.slice(1);
+                if (!document.getElementById(targetId)) return;
+                if (e && typeof e.preventDefault === "function") e.preventDefault();
+                navigateToJumpTarget(href);
+            });
+        });
+    }
+
+    if (typeof window !== "undefined") {
+        if (window.location && window.location.hash) {
+            const initId = window.location.hash.slice(1);
+            const initEl = initId ? document.getElementById(initId) : null;
+            if (initEl) {
+                openDrawerForTarget(initEl);
+            }
+        }
+        if (!window._jumpHashBound && typeof window.addEventListener === "function") {
+            window._jumpHashBound = true;
+            window.addEventListener("hashchange", () => {
+                if (window.location && window.location.hash) {
+                    navigateToJumpTarget(window.location.hash);
+                }
+            });
+        }
+    }
+}
+
+function setupCollapsibleDrawers() {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    const drawers = document.querySelectorAll('details.hub-drawer[data-drawer="responsive"]');
+    if (!drawers || drawers.length === 0) return;
+
+    const getIsMobile = () => (
+        typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth < 1024
+    );
+
+    const syncResponsiveDrawers = (forceAll = false) => {
+        const isMobile = getIsMobile();
+        drawers.forEach(d => {
+            if (!forceAll && d.dataset && d.dataset.userToggled === "true") return;
+            if (isMobile) {
+                d.open = false;
+                if (typeof d.removeAttribute === "function") d.removeAttribute("open");
+            } else {
+                d.open = true;
+                if (typeof d.setAttribute === "function") d.setAttribute("open", "");
+            }
+        });
+    };
+
+    syncResponsiveDrawers(true);
+
+    drawers.forEach(d => {
+        if (d.dataset && d.dataset.drawerBound === "true") return;
+        if (d.dataset) d.dataset.drawerBound = "true";
+
+        const summary = typeof d.querySelector === "function" ? d.querySelector("summary") : null;
+        if (summary && typeof summary.addEventListener === "function") {
+            summary.addEventListener("click", () => {
+                if (d.dataset) d.dataset.userToggled = "true";
+            });
+            summary.addEventListener("keydown", (e) => {
+                if (e && (e.key === "Enter" || e.key === " ")) {
+                    if (d.dataset) d.dataset.userToggled = "true";
+                }
+            });
+        }
+
+        d.addEventListener("toggle", () => {
+            if (d.open) {
+                resizeChartsSafely([
+                    stepsChart,
+                    bodyBatteryChart,
+                    sleepChart,
+                    rhrChart,
+                    recoveryCorrelationChart,
+                    sleepArchitectureChart,
+                    sleepDebtChart,
+                    strainRecoveryChart,
+                    trainingLoadScatterChart
+                ]);
+            }
+        });
+    });
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window._drawerResizeBound) {
+        window._drawerResizeBound = true;
+        let lastMobile = getIsMobile();
+        window.addEventListener("resize", () => {
+            const nextMobile = getIsMobile();
+            if (nextMobile !== lastMobile) {
+                lastMobile = nextMobile;
+                syncResponsiveDrawers(false);
+                resizeChartsSafely([
+                    stepsChart,
+                    bodyBatteryChart,
+                    sleepChart,
+                    rhrChart,
+                    recoveryCorrelationChart,
+                    sleepArchitectureChart,
+                    sleepDebtChart,
+                    strainRecoveryChart,
+                    trainingLoadScatterChart
+                ]);
+            }
+        });
+    }
+}
+
+function setupCoachTopJournalBtn() {
+    const btn = document.getElementById("coachTopJournalBtn");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+        const journalSec = document.getElementById("dailyJournalSection") || document.getElementById("journalCheckinForm");
+        if (journalSec && typeof journalSec.scrollIntoView === "function") {
+            const isExplicitReduced = typeof document !== "undefined" && document.documentElement &&
+                typeof document.documentElement.getAttribute === "function" &&
+                document.documentElement.getAttribute("data-reduced-motion") === "true";
+            journalSec.scrollIntoView({ behavior: isExplicitReduced ? "auto" : "smooth", block: "start" });
+        }
+        const noteInput = document.getElementById("journalNoteInput");
+        if (noteInput && typeof noteInput.focus === "function") {
+            try {
+                noteInput.focus({ preventScroll: true });
+            } catch (e) { /* ignore */ }
+        }
+    });
+}
+
 // =============================================================================
 // FITBIT & WHOOP 5-PILLAR PURE ANALYTICS ENGINE + DAILY JOURNAL STORAGE
 // Self-contained, DOM-independent, timezone-invariant, zero-emoji pure module.
@@ -7410,7 +9065,7 @@ const GarminAnalyticsEngine = (() => {
     const HEALTH_MONITOR_SPECS = Object.freeze([
         { key: "rhr", label: "Resting HR", unit: "bpm", sigmaFloor: 1.5, direction: "high_bad" },
         { key: "hrv", label: "HRV Overnight", unit: "ms", sigmaFloor: 3.5, direction: "low_bad" },
-        { key: "spo2", label: "SpO2", unit: "%", sigmaFloor: 0.8, direction: "low_bad" },
+        { key: "spo2", label: "SpO2 Tidur", unit: "%", sigmaFloor: 0.8, direction: "one_tailed_low_bad" },
         { key: "respiration", label: "Laju Pernapasan", unit: "brpm", sigmaFloor: 0.7, direction: "two_sided" },
         { key: "sleep_stress", label: "Sleep Stress", unit: "pt", sigmaFloor: 3.0, direction: "high_bad" }
     ]);
@@ -7858,8 +9513,11 @@ const GarminAnalyticsEngine = (() => {
             availWeightSum += wSleep;
         }
 
-        // 4. S_bb (weight 0.15)
-        const bbMorning = firstFinite(day.bb_wake, day.body_battery_max, day.body_battery_latest);
+        // 4. S_bb (weight 0.15) - strict bb_wake on real records; legacy fallback only when bb_wake property is absent
+        const hasBbWakeProp = Object.prototype.hasOwnProperty.call(day, "bb_wake");
+        const bbMorning = hasBbWakeProp
+            ? firstFinite(day.bb_wake)
+            : firstFinite(day.body_battery_max, day.body_battery_latest);
         let bbComp = { available: false, value: null, score: null, label: "Tidak Tersedia" };
         if (bbMorning !== null) {
             const sBb = clamp(bbMorning, 0, 100);
@@ -7908,7 +9566,12 @@ const GarminAnalyticsEngine = (() => {
             }
         }
 
-        const rawFinalScore = availWeightSum > 0
+        // Enforce core autonomic gate in BOTH whoop_pure and hybrid modes
+        const hasMinimalRecoveryInputs = (rhrComp.available && (hrvComp.available || sleepComp.available)) ||
+            (hrvComp.available && sleepComp.available);
+        const isPartial = !hasMinimalRecoveryInputs;
+
+        const rawFinalScore = (!isPartial && availWeightSum > 0)
             ? (weightedSum / availWeightSum) - respPenalty
             : null;
         const score = rawFinalScore !== null
@@ -7918,6 +9581,7 @@ const GarminAnalyticsEngine = (() => {
         return {
             calendar_date: day.calendar_date || null,
             score,
+            isPartial,
             recoveryMode: isWhoopPure ? "whoop_pure" : "hybrid",
             respPenalty,
             respZ,
@@ -8057,9 +9721,24 @@ const GarminAnalyticsEngine = (() => {
         };
     }
 
-    function computeStrainWorkoutCoach(dayStrain, optimalRange, rawLoad = null) {
+    function computeStrainWorkoutCoach(dayStrain, optimalRange, rawLoad = null, recoveryObj = null) {
         const s = firstFinite(dayStrain, 0);
-        const opt = optimalRange || computeOptimalStrainRange(50, s);
+        if (!optimalRange || (recoveryObj && (recoveryObj.score === null || recoveryObj.score === undefined))) {
+            const comps = (recoveryObj && recoveryObj.components) ? recoveryObj.components : {};
+            const missing = [];
+            if (!comps.hrv || !comps.hrv.available) missing.push("HRV");
+            if (!comps.sleep || !comps.sleep.available) missing.push("Tidur");
+            if (!comps.bb || !comps.bb.available) missing.push("Body Battery bangun");
+            if (comps.rhr && !comps.rhr.available) missing.push("RHR");
+            const missingText = missing.length > 0 ? missing.join(", ") : "HRV, Tidur, Body Battery bangun";
+            return {
+                mode: "missing_inputs",
+                deltaStrain: null,
+                headline: "Target Strain Optimal Belum Tersedia",
+                guidance: `Rekomendasi durasi latihan ditahan: data ${missingText} belum tersedia pada tanggal ini.`
+            };
+        }
+        const opt = optimalRange;
         if (s > opt.max) {
             return {
                 mode: "overreaching",
@@ -8139,17 +9818,31 @@ const GarminAnalyticsEngine = (() => {
         };
     }
 
-    function computePerformanceAssessment(analysisResult, dailyHistory = [], perfMetrics = null, windowDays = 7) {
+    function computePerformanceAssessment(analysisResult, dailyHistory = [], perfMetrics = null, windowDays = 7, endDateStr = null) {
         const win = windowDays === 30 ? 30 : 7;
-        const recChrono = (analysisResult && analysisResult.recovery && Array.isArray(analysisResult.recovery.chronological))
-            ? analysisResult.recovery.chronological : [];
-        const strainChrono = (analysisResult && analysisResult.strainAzm && Array.isArray(analysisResult.strainAzm.chronological))
-            ? analysisResult.strainAzm.chronological : [];
-        const sleepChrono = (analysisResult && analysisResult.sleepCoaching && Array.isArray(analysisResult.sleepCoaching.chronological))
-            ? analysisResult.sleepCoaching.chronological : [];
-        const dailyChrono = sortChronological(dailyHistory);
+        const sliceUntilEnd = (arr) => {
+            if (!endDateStr) return arr;
+            const idx = arr.findIndex(r => r && r.calendar_date === endDateStr);
+            if (idx >= 0) return arr.slice(0, idx + 1);
+            const filtered = arr.filter(r => r && r.calendar_date && r.calendar_date <= endDateStr);
+            return filtered.length > 0 ? filtered : arr;
+        };
+        const recChrono = sliceUntilEnd((analysisResult && analysisResult.recovery && Array.isArray(analysisResult.recovery.chronological))
+            ? analysisResult.recovery.chronological : []);
+        const strainChrono = sliceUntilEnd((analysisResult && analysisResult.strainAzm && Array.isArray(analysisResult.strainAzm.chronological))
+            ? analysisResult.strainAzm.chronological : []);
+        const sleepChrono = sliceUntilEnd((analysisResult && analysisResult.sleepCoaching && Array.isArray(analysisResult.sleepCoaching.chronological))
+            ? analysisResult.sleepCoaching.chronological : []);
+        const dailyChrono = sliceUntilEnd(sortChronological(dailyHistory));
 
-        const recWin = recChrono.slice(-win).filter(r => r && r.score !== null);
+        const recSpan = recChrono.slice(-win);
+        const dailySpan = dailyChrono.slice(-win);
+        const spanSrc = dailySpan.length ? dailySpan : recSpan;
+        const startDt = spanSrc.length ? spanSrc[0].calendar_date : null;
+        const endDt = spanSrc.length ? spanSrc[spanSrc.length - 1].calendar_date : null;
+        const dateRangeLabel = (startDt && endDt) ? formatShortDateRange(startDt, endDt) : null;
+
+        const recWin = recSpan.filter(r => r && r.score !== null);
         const strainWin = strainChrono.slice(-win).filter(r => r && firstFinite(r.dayStrain) !== null);
         const sleepWin = sleepChrono.slice(-win).filter(r => r && r.sleepPerfPct !== null);
 
@@ -8159,7 +9852,7 @@ const GarminAnalyticsEngine = (() => {
             else if (r.score >= 34) recCounts.ochre++;
             else recCounts.oxblood++;
         });
-        const recTotal = Math.max(1, recWin.length);
+        const recPcts = roundPercentagesLargestRemainder(recCounts);
 
         const strainCounts = { restorative: 0, moderate: 0, high: 0, all_out: 0 };
         strainWin.forEach(r => {
@@ -8169,7 +9862,7 @@ const GarminAnalyticsEngine = (() => {
             else if (s >= 10) strainCounts.moderate++;
             else strainCounts.restorative++;
         });
-        const strainTotal = Math.max(1, strainWin.length);
+        const strainPcts = roundPercentagesLargestRemainder(strainCounts);
 
         const avgRec = recWin.length ? round1(mean(recWin.map(r => r.score))) : null;
         const avgStrain = strainWin.length ? round1(mean(strainWin.map(r => r.dayStrain))) : null;
@@ -8203,6 +9896,7 @@ const GarminAnalyticsEngine = (() => {
 
         return {
             windowDays: win,
+            dateRangeLabel,
             sampleDays: recWin.length,
             avgRecovery: avgRec,
             avgStrain,
@@ -8210,15 +9904,15 @@ const GarminAnalyticsEngine = (() => {
             avgRestorative,
             avgConsistency,
             recoveryDist: {
-                pine: { count: recCounts.pine, pct: Math.round((recCounts.pine / recTotal) * 100) },
-                ochre: { count: recCounts.ochre, pct: Math.round((recCounts.ochre / recTotal) * 100) },
-                oxblood: { count: recCounts.oxblood, pct: Math.round((recCounts.oxblood / recTotal) * 100) }
+                pine: { count: recCounts.pine, pct: recPcts.pine },
+                ochre: { count: recCounts.ochre, pct: recPcts.ochre },
+                oxblood: { count: recCounts.oxblood, pct: recPcts.oxblood }
             },
             strainDist: {
-                restorative: { count: strainCounts.restorative, pct: Math.round((strainCounts.restorative / strainTotal) * 100) },
-                moderate: { count: strainCounts.moderate, pct: Math.round((strainCounts.moderate / strainTotal) * 100) },
-                high: { count: strainCounts.high, pct: Math.round((strainCounts.high / strainTotal) * 100) },
-                all_out: { count: strainCounts.all_out, pct: Math.round((strainCounts.all_out / strainTotal) * 100) }
+                restorative: { count: strainCounts.restorative, pct: strainPcts.restorative },
+                moderate: { count: strainCounts.moderate, pct: strainPcts.moderate },
+                high: { count: strainCounts.high, pct: strainPcts.high },
+                all_out: { count: strainCounts.all_out, pct: strainPcts.all_out }
             },
             rhrDelta,
             hrvDelta,
@@ -8495,9 +10189,99 @@ const GarminAnalyticsEngine = (() => {
         if (!day || typeof day !== "object") return false;
         const totalSec = firstFinite(day.total_sleep_sec, 0);
         if (totalSec > 0) return true;
+        const deep = Math.max(0, firstFinite(day.deep_sleep_sec, 0));
+        const rem = Math.max(0, firstFinite(day.rem_sleep_sec, 0));
+        const light = Math.max(0, firstFinite(day.light_sleep_sec, 0));
+        if ((deep + rem + light) > 0) return true;
         const sleepingSec = firstFinite(day.sleeping_seconds, 0);
         const sleepScore = firstFinite(day.sleep_score);
         return sleepingSec >= 7200 && sleepScore !== null;
+    }
+
+    function getActualSleepSec(day) {
+        if (!day || typeof day !== "object") return null;
+        const totalSec = firstFinite(day.total_sleep_sec);
+        if (totalSec !== null && totalSec > 0) return totalSec;
+        const deep = Math.max(0, firstFinite(day.deep_sleep_sec, 0));
+        const rem = Math.max(0, firstFinite(day.rem_sleep_sec, 0));
+        const light = Math.max(0, firstFinite(day.light_sleep_sec, 0));
+        if ((deep + rem + light) > 0) return deep + rem + light;
+        const hasTotalField = day.total_sleep_sec !== null && day.total_sleep_sec !== undefined;
+        const hasAwakeField = day.awake_sec !== null && day.awake_sec !== undefined;
+        if (!hasTotalField && !hasAwakeField && hasValidSleepDuration(day)) {
+            const sleepingSec = firstFinite(day.sleeping_seconds);
+            if (sleepingSec !== null && sleepingSec > 0) return sleepingSec;
+        }
+        return null;
+    }
+
+    function getSessionSleepSec(day) {
+        if (!day || typeof day !== "object") return null;
+        const actualSec = getActualSleepSec(day);
+        const sleepingSec = Math.max(0, firstFinite(day.sleeping_seconds, 0));
+        const awakeSec = Math.max(0, firstFinite(day.awake_sec, 0));
+        if (actualSec !== null && actualSec > 0) {
+            return Math.max(actualSec + awakeSec, sleepingSec);
+        }
+        return (sleepingSec > 0 && hasValidSleepDuration(day)) ? sleepingSec : null;
+    }
+
+    function computeSleepEfficiency(day) {
+        if (!day || typeof day !== "object") {
+            return {
+                actualSec: null,
+                sessionSec: null,
+                pct: null,
+                status: "unavailable",
+                label: "Efisiensi Tidak Tersedia"
+            };
+        }
+        const totalSleepSec = firstFinite(day.total_sleep_sec);
+        const sleepingSec = Math.max(0, firstFinite(day.sleeping_seconds, 0));
+        const deep = Math.max(0, firstFinite(day.deep_sleep_sec, 0));
+        const rem = Math.max(0, firstFinite(day.rem_sleep_sec, 0));
+        const light = Math.max(0, firstFinite(day.light_sleep_sec, 0));
+        const awakeSec = Math.max(0, firstFinite(day.awake_sec, 0));
+        const hasStages = deep > 0 || rem > 0 || light > 0;
+        const actualSec = getActualSleepSec(day);
+
+        // Pre-clamp conflict detection BEFORE clamping sessionSec
+        const isInconsistent =
+            (sleepingSec > 0 && actualSec !== null && actualSec > sleepingSec) ||
+            (hasStages && totalSleepSec !== null && totalSleepSec > 0 && Math.abs((deep + rem + light) - totalSleepSec) > 300);
+
+        if (isInconsistent) {
+            return {
+                actualSec,
+                sessionSec: sleepingSec > 0 ? sleepingSec : (actualSec !== null ? actualSec + awakeSec : null),
+                pct: null,
+                status: "inconsistent",
+                label: "Data Tidur Tidak Konsisten"
+            };
+        }
+
+        const sessionSec = (actualSec !== null && actualSec > 0)
+            ? Math.max(actualSec + awakeSec, sleepingSec)
+            : null;
+
+        if (actualSec === null || actualSec <= 0 || sessionSec === null || sessionSec < actualSec) {
+            return {
+                actualSec: null,
+                sessionSec: null,
+                pct: null,
+                status: "unavailable",
+                label: "Efisiensi Tidak Tersedia"
+            };
+        }
+
+        const pct = Math.round((actualSec / sessionSec) * 100);
+        if (pct >= 85) {
+            return { actualSec, sessionSec, pct, status: "good", label: "Efisiensi Baik" };
+        }
+        if (pct >= 75) {
+            return { actualSec, sessionSec, pct, status: "moderate", label: "Efisiensi Sedang" };
+        }
+        return { actualSec, sessionSec, pct, status: "low", label: "Efisiensi Rendah" };
     }
 
     function getSleepPerfCategory(pct) {
@@ -8538,19 +10322,15 @@ const GarminAnalyticsEngine = (() => {
                 ? Math.round(exportedNeed)
                 : Math.round(clamp(450 + 0.35 * prevDebt + strainAdd(prevStrain), 420, 630));
 
-            // 2. Sleep_Perf_Pct_t & Restorative_Pct_t
-            const validDuration = hasValidSleepDuration(day);
+            // 2. Sleep_Perf_Pct_t & Restorative_Pct_t (unified actual sleep duration)
+            const actualSec = getActualSleepSec(day);
+            const validDuration = actualSec !== null && actualSec > 0;
             let sleepActualMin = null;
             let sleepPerfPct = null;
             let restorativePct = null;
 
             if (validDuration) {
-                const rawTotalSec = firstFinite(day.total_sleep_sec);
-                const rawSleepingSec = firstFinite(day.sleeping_seconds);
-                const primarySleepSec = (rawTotalSec !== null && rawTotalSec > 0)
-                    ? rawTotalSec
-                    : (rawSleepingSec !== null && rawSleepingSec > 0 ? rawSleepingSec : 0);
-                const actualSec = primarySleepSec;
+                const primarySleepSec = actualSec;
                 sleepActualMin = round1(actualSec / 60);
                 const rDur = clamp((sleepActualMin / Math.max(1, sleepNeededLastNightMin)) * 100, 0, 100);
 
@@ -8630,13 +10410,18 @@ const GarminAnalyticsEngine = (() => {
 
             const curStrainObj = dateStr ? strainByDate[dateStr] : null;
             const curStrain = curStrainObj ? firstFinite(curStrainObj.dayStrain) : null;
-            const sleepNeededTonightMin = Math.round(clamp(450 + 0.35 * sleepDebtMin + strainAdd(curStrain), 420, 630));
+            const debtRepaymentMin = Math.round(0.35 * sleepDebtMin);
+            const strainExtraRaw = strainAdd(curStrain);
+            const strainExtraMin = Math.round(strainExtraRaw);
+            const sleepNeededTonightMin = Math.round(clamp(450 + 0.35 * sleepDebtMin + strainExtraRaw, 420, 630));
 
             const row = {
                 calendar_date: dateStr,
                 hasValidSleepDuration: validDuration,
                 sleepNeededLastNightMin,
                 sleepNeededTonightMin,
+                strainExtraMin,
+                debtRepaymentMin,
                 sleepActualMin,
                 sleepPerfPct,
                 sleepPerfCategory: getSleepPerfCategory(sleepPerfPct),
@@ -8670,29 +10455,60 @@ const GarminAnalyticsEngine = (() => {
     // PILAR 4: HEALTH MONITOR BASELINES (RHR, HRV, SpO2, RESPIRATION, SLEEP STRESS)
     // -------------------------------------------------------------------------
 
-    function extractHealthMetricValue(day, metricKey) {
-        if (!day || typeof day !== "object") return null;
+    function extractHealthMetricProvenance(day, metricKey) {
+        if (!day || typeof day !== "object") {
+            return { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "Data harian tidak tersedia" };
+        }
         if (metricKey === "rhr") {
             const v = firstFinite(day.resting_hr);
-            return v !== null && v > 0 ? v : null;
+            return (v !== null && v > 0)
+                ? { value: v, isPrimary: true, isFallback: false, sourceField: "resting_hr", sourceLabel: "Resting HR harian (resting_hr)" }
+                : { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "Resting HR tidak tersedia pada tanggal ini" };
         }
         if (metricKey === "hrv") {
             const v = firstFinite(day.hrv_overnight);
-            return v !== null && v > 0 ? v : null;
+            return (v !== null && v > 0)
+                ? { value: v, isPrimary: true, isFallback: false, sourceField: "hrv_overnight", sourceLabel: "HRV Overnight saat tidur (hrv_overnight)" }
+                : { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "HRV Overnight tidak tersedia pada tanggal ini" };
         }
         if (metricKey === "spo2") {
-            const v = firstFinite(day.sleep_spo2, day.avg_spo2);
-            return v !== null && v > 0 ? v : null;
+            const p = firstFinite(day.sleep_spo2);
+            if (p !== null && p > 0) {
+                return { value: p, isPrimary: true, isFallback: false, sourceField: "sleep_spo2", sourceLabel: "SpO2 Tidur malam (sleep_spo2)" };
+            }
+            const fb = firstFinite(day.avg_spo2);
+            if (fb !== null && fb > 0) {
+                return { value: fb, isPrimary: false, isFallback: true, sourceField: "avg_spo2", sourceLabel: "SpO2 Harian (avg_spo2 — fallback karena sleep_spo2 tidak tersedia)" };
+            }
+            return { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "SpO2 Tidur maupun SpO2 Harian tidak tersedia" };
         }
         if (metricKey === "respiration") {
-            const v = firstFinite(day.sleep_respiration, day.avg_respiration);
-            return v !== null && v > 0 ? v : null;
+            const p = firstFinite(day.sleep_respiration);
+            if (p !== null && p > 0) {
+                return { value: p, isPrimary: true, isFallback: false, sourceField: "sleep_respiration", sourceLabel: "Laju Pernapasan saat tidur (sleep_respiration)" };
+            }
+            const fb = firstFinite(day.avg_respiration);
+            if (fb !== null && fb > 0) {
+                return { value: fb, isPrimary: false, isFallback: true, sourceField: "avg_respiration", sourceLabel: "Laju Pernapasan harian (avg_respiration — fallback karena sleep_respiration kosong)" };
+            }
+            return { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "Laju Pernapasan tidak tersedia" };
         }
         if (metricKey === "sleep_stress") {
-            const v = firstFinite(day.avg_sleep_stress, day.avg_stress);
-            return v !== null && v >= 0 ? v : null;
+            const p = firstFinite(day.avg_sleep_stress);
+            if (p !== null && p >= 0) {
+                return { value: p, isPrimary: true, isFallback: false, sourceField: "avg_sleep_stress", sourceLabel: "Sleep Stress malam (avg_sleep_stress)" };
+            }
+            const fb = firstFinite(day.avg_stress);
+            if (fb !== null && fb >= 0) {
+                return { value: fb, isPrimary: false, isFallback: true, sourceField: "avg_stress", sourceLabel: "Stres Harian siang (avg_stress — fallback; nilai tidur malam tidak tersedia)" };
+            }
+            return { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "Sleep Stress maupun Stres Harian tidak tersedia" };
         }
-        return null;
+        return { value: null, isPrimary: false, isFallback: false, sourceField: null, sourceLabel: "Metrik tidak dikenal" };
+    }
+
+    function extractHealthMetricValue(day, metricKey) {
+        return extractHealthMetricProvenance(day, metricKey).value;
     }
 
     function evaluateHealthMetricStatus(spec, value, zScore) {
@@ -8707,7 +10523,16 @@ const GarminAnalyticsEngine = (() => {
             if (zScore <= 1.8) return { status: "warning", statusLabel: "Meningkat", colorToken: "--accent-ochre" };
             return { status: "out_of_range", statusLabel: "Tinggi (Out of Range)", colorToken: "--accent-oxblood" };
         }
-        // low_bad: HRV, SpO2
+        if (spec.direction === "one_tailed_low_bad") {
+            if (spec.key === "spo2" && value < 92) {
+                return { status: "out_of_range", statusLabel: "Rendah (Out of Range)", colorToken: "--accent-oxblood" };
+            }
+            if (zScore < -1.8) return { status: "out_of_range", statusLabel: "Rendah (Out of Range)", colorToken: "--accent-oxblood" };
+            if (zScore < -1.0) return { status: "warning", statusLabel: "Menurun", colorToken: "--accent-ochre" };
+            if (zScore > 1.0) return { status: "ok", statusLabel: "Optimal (Di Atas Baseline)", colorToken: "--accent-pine" };
+            return { status: "ok", statusLabel: "Dalam Rentang", colorToken: "--accent-pine" };
+        }
+        // low_bad: HRV
         if (spec.key === "spo2" && value < 92) {
             return { status: "out_of_range", statusLabel: "Rendah (Out of Range)", colorToken: "--accent-oxblood" };
         }
@@ -8741,9 +10566,22 @@ const GarminAnalyticsEngine = (() => {
             let warningCount = 0;
             let outOfRangeCount = 0;
 
+            const priorWinStartIdx = Math.max(0, i - 28);
+            const priorWinEndIdx = i - 1;
+            const baselineStartDate = priorWinEndIdx >= priorWinStartIdx && chronological[priorWinStartIdx]
+                ? (chronological[priorWinStartIdx].calendar_date || null)
+                : null;
+            const baselineEndDate = priorWinEndIdx >= priorWinStartIdx && chronological[priorWinEndIdx]
+                ? (chronological[priorWinEndIdx].calendar_date || null)
+                : null;
+            const baselineRangeLabel = (baselineStartDate && baselineEndDate)
+                ? formatShortDateRange(baselineStartDate, baselineEndDate)
+                : "Menunggu riwayat pembanding";
+
             for (let s = 0; s < HEALTH_MONITOR_SPECS.length; s++) {
                 const spec = HEALTH_MONITOR_SPECS[s];
-                const curVal = extractHealthMetricValue(day, spec.key);
+                const prov = extractHealthMetricProvenance(day, spec.key);
+                const curVal = prov.value;
                 const baselineVals = getRollingWindowValues(
                     chronological,
                     i,
@@ -8767,6 +10605,7 @@ const GarminAnalyticsEngine = (() => {
                         key: spec.key,
                         label: spec.label,
                         unit: spec.unit,
+                        direction: spec.direction,
                         value: null,
                         baselineMean: null,
                         baselineStd: null,
@@ -8774,6 +10613,11 @@ const GarminAnalyticsEngine = (() => {
                         bandHigh: null,
                         zScore: null,
                         historyCount: baselineVals.length,
+                        baselineStartDate,
+                        baselineEndDate,
+                        baselineRangeLabel,
+                        provenance: prov,
+                        availabilityStatus: "Data Kosong",
                         sigmaFloor: spec.sigmaFloor,
                         status: fieldPresentInPayload[spec.key] ? "missing_today" : "pending_export",
                         statusLabel: missingReason,
@@ -8785,6 +10629,7 @@ const GarminAnalyticsEngine = (() => {
                         key: spec.key,
                         label: spec.label,
                         unit: spec.unit,
+                        direction: spec.direction,
                         value: round1(curVal),
                         baselineMean: null,
                         baselineStd: null,
@@ -8792,6 +10637,11 @@ const GarminAnalyticsEngine = (() => {
                         bandHigh: null,
                         zScore: null,
                         historyCount: baselineVals.length,
+                        baselineStartDate,
+                        baselineEndDate,
+                        baselineRangeLabel,
+                        provenance: prov,
+                        availabilityStatus: "Parsial",
                         sigmaFloor: spec.sigmaFloor,
                         status: "calibrating",
                         statusLabel: `Kalibrasi (${baselineVals.length}/5 hari)`,
@@ -8813,6 +10663,7 @@ const GarminAnalyticsEngine = (() => {
                         key: spec.key,
                         label: spec.label,
                         unit: spec.unit,
+                        direction: spec.direction,
                         value: round1(curVal),
                         baselineMean: round1(mu),
                         baselineStd: round2(sigma),
@@ -8820,6 +10671,11 @@ const GarminAnalyticsEngine = (() => {
                         bandHigh: round1(mu + sigma),
                         zScore: round2(zScore),
                         historyCount: baselineVals.length,
+                        baselineStartDate,
+                        baselineEndDate,
+                        baselineRangeLabel,
+                        provenance: prov,
+                        availabilityStatus: prov.isFallback ? "Parsial" : "Tersedia",
                         sigmaFloor: spec.sigmaFloor,
                         status: evalRes.status,
                         statusLabel: evalRes.statusLabel,
@@ -8882,6 +10738,244 @@ const GarminAnalyticsEngine = (() => {
             descending,
             byDate,
             latest
+        };
+    }
+
+    function evaluateActivityAgainstGoal(activity, goalKey = null, hrZonesProfile = null) {
+        const a = (activity && typeof activity === "object") ? activity : {};
+        const hrZones = resolveHrZonesProfile(hrZonesProfile);
+        const typeKey = String(a.activity_type || "").toLowerCase();
+        const isStrength = typeKey === "strength_training";
+
+        const availableGoals = isStrength
+            ? [{ key: "strength", label: "Strength" }]
+            : [
+                { key: "easy_zone2", label: "Easy / Zone 2" },
+                { key: "tempo", label: "Tempo" },
+                { key: "interval", label: "Interval" },
+                { key: "long_run", label: "Long Run" }
+            ];
+
+        const durSec = Math.max(0, firstFinite(a.duration_sec, 0));
+        const avgHr = firstFinite(a.avg_hr);
+        const maxHr = firstFinite(a.max_hr);
+        const aerobicTE = firstFinite(a.aerobic_training_effect, 0);
+        const anaerobicTE = firstFinite(a.anaerobic_training_effect, 0);
+        const teLabel = String(a.training_effect_label || "").toUpperCase();
+
+        // Auto-default goal selection
+        let defaultGoal = isStrength ? "strength" : "easy_zone2";
+        if (!isStrength) {
+            if (teLabel.includes("INTERVAL") || teLabel.includes("VO2MAX") || teLabel.includes("ANAEROBIC") || anaerobicTE >= 2.0) {
+                defaultGoal = "interval";
+            } else if (teLabel.includes("TEMPO") || teLabel.includes("THRESHOLD") || teLabel.includes("LACTATE") || (avgHr !== null && avgHr >= hrZones.z4Floor)) {
+                defaultGoal = "tempo";
+            } else if (durSec >= 2700 && ((avgHr !== null && avgHr < hrZones.z3Floor) || teLabel === "AEROBIC_BASE")) {
+                defaultGoal = "long_run";
+            } else {
+                defaultGoal = "easy_zone2";
+            }
+        }
+
+        const validGoalKeys = availableGoals.map(g => g.key);
+        const selectedGoal = (goalKey && validGoalKeys.includes(goalKey)) ? goalKey : defaultGoal;
+        const selectedGoalLabel = (availableGoals.find(g => g.key === selectedGoal) || availableGoals[0]).label;
+
+        const zoneSecs = [
+            Math.max(0, firstFinite(a.hr_zone_1_sec, 0)),
+            Math.max(0, firstFinite(a.hr_zone_2_sec, 0)),
+            Math.max(0, firstFinite(a.hr_zone_3_sec, 0)),
+            Math.max(0, firstFinite(a.hr_zone_4_sec, 0)),
+            Math.max(0, firstFinite(a.hr_zone_5_sec, 0))
+        ];
+        const totalZoneSec = zoneSecs.reduce((s, v) => s + v, 0);
+        const hasZoneBreakdown = totalZoneSec > 0;
+        let zonePcts = [0, 0, 0, 0, 0];
+        let estimatedAvgZone = null;
+
+        if (hasZoneBreakdown) {
+            zonePcts = roundPercentagesLargestRemainder(zoneSecs);
+        } else if (avgHr !== null && avgHr > 0) {
+            if (avgHr < hrZones.z2Floor) estimatedAvgZone = 1;
+            else if (avgHr < hrZones.z3Floor) estimatedAvgZone = 2;
+            else if (avgHr < hrZones.z4Floor) estimatedAvgZone = 3;
+            else if (avgHr < hrZones.z5Floor) estimatedAvgZone = 4;
+            else estimatedAvgZone = 5;
+            zonePcts[estimatedAvgZone - 1] = 100;
+        }
+
+        const zones = [1, 2, 3, 4, 5].map((z, idx) => ({
+            zone: z,
+            label: `Z${z}`,
+            seconds: hasZoneBreakdown ? Math.round(zoneSecs[idx]) : null,
+            pct: zonePcts[idx]
+        }));
+
+        const strainSummary = computeActivityStrainSummary(a, null, hrZonesProfile);
+
+        if (isStrength) {
+            const setFields = {
+                sets: firstFinite(a.sets, a.total_sets),
+                reps: firstFinite(a.reps, a.total_reps),
+                weightKg: firstFinite(a.weight_kg),
+                volumeKg: firstFinite(a.volume_kg),
+                exerciseSets: Array.isArray(a.exercise_sets) && a.exercise_sets.length > 0 ? a.exercise_sets.length : null
+            };
+            const hasStructuredLoad = Object.values(setFields).some(v => v !== null && v > 0);
+            const loadVal = setFields.volumeKg ?? setFields.weightKg;
+            const loadNote = hasStructuredLoad
+                ? `Set: ${setFields.sets ?? "-"} • Rep: ${setFields.reps ?? "-"} • Beban/Vol: ${loadVal !== null ? DashboardFormatters.formatNumber(loadVal, 0) : "-"} kg`
+                : "Detail set/beban tidak tersedia di ekspor Garmin";
+
+            let nextSessionTip;
+            if (durSec > 0 && durSec < 1200) {
+                nextSessionTip = "Durasi singkat (" + Math.round(durSec / 60) + " menit): pada sesi Strength berikutnya, tambah 1–2 set kerja utama dengan jeda istirahat 90–120 detik atau catat beban eksternal secara manual.";
+            } else if (strainSummary.sessionStrain >= 10) {
+                nextSessionTip = "Beban kardiovaskular sesi cukup tinggi (" + DashboardFormatters.formatNumber(strainSummary.sessionStrain, 1) + " Strain): sisipkan minimal 48 jam pemulihan sebelum latihan kekuatan berat pada kelompok otot yang sama.";
+            } else {
+                nextSessionTip = "Pertahankan teknik progresif pada gerakan majemuk (squat/hinge/push/pull) dan pastikan asupan protein 1,6–2,0 g/kgBB pasca latihan.";
+            }
+
+            return {
+                isStrength: true,
+                activityType: typeKey || "strength_training",
+                availableGoals,
+                selectedGoal,
+                selectedGoalLabel,
+                hasZoneBreakdown,
+                estimatedAvgZone,
+                zones,
+                sessionStrain: strainSummary.sessionStrain,
+                durationSec: durSec,
+                avgHr,
+                maxHr,
+                hasStructuredLoad,
+                setFields,
+                loadNote,
+                inTargetPct: hasZoneBreakdown ? (zonePcts[0] + zonePcts[1]) : 100,
+                outTargetZones: [],
+                outTargetSec: 0,
+                outTargetPct: 0,
+                statusLabel: "Evaluasi Kekuatan",
+                statusTone: "--accent-fjord",
+                outTargetSummary: loadNote,
+                nextSessionTip
+            };
+        }
+
+        // Cardio goal evaluation
+        const targetSpecMap = {
+            easy_zone2: {
+                targetZones: [1, 2],
+                outZones: [3, 4, 5],
+                outLabel: "Zona 3–5",
+                desc: "Menjaga mayoritas durasi di Zona 1–2 agar adaptasi aerobik dasar optimal tanpa akumulasi kelelahan berlebih."
+            },
+            tempo: {
+                targetZones: [3, 4],
+                outZones: [1, 2, 5],
+                outLabel: "Zona 1–2 & 5",
+                desc: "Menempatkan porsi inti di Zona 3–4 untuk meningkatkan ambang laktat dan efisiensi pace berkelanjutan."
+            },
+            interval: {
+                targetZones: [4, 5],
+                outZones: [3],
+                outLabel: "Zona 3 (zona abu-abu)",
+                desc: "Mencapai intensitas Zona 4–5 saat rep kerja dan menurunkan HR ke Zona 1–2 saat jeda pemulihan."
+            },
+            long_run: {
+                targetZones: [1, 2, 3],
+                outZones: [4, 5],
+                outLabel: "Zona 4–5",
+                desc: "Menjaga upaya terkendali di Zona 1–3 untuk membangun ketahanan durasi panjang tanpa overreaching."
+            }
+        };
+
+        const spec = targetSpecMap[selectedGoal] || targetSpecMap.easy_zone2;
+        const inTargetPct = spec.targetZones.reduce((s, z) => s + zonePcts[z - 1], 0);
+        const outTargetPct = spec.outZones.reduce((s, z) => s + zonePcts[z - 1], 0);
+        const outTargetSec = hasZoneBreakdown
+            ? Math.round(spec.outZones.reduce((s, z) => s + zoneSecs[z - 1], 0))
+            : ((estimatedAvgZone && spec.outZones.includes(estimatedAvgZone)) ? Math.round(durSec) : 0);
+
+        let statusLabel = "Sesuai Target";
+        let statusTone = "--accent-pine";
+        if (hasZoneBreakdown) {
+            if (outTargetPct >= 35) {
+                statusLabel = "Terlalu Tinggi / Melenceng";
+                statusTone = "--accent-oxblood";
+            } else if (outTargetPct >= 15) {
+                statusLabel = "Perlu Kontrol Zona";
+                statusTone = "--accent-ochre";
+            }
+        } else if (estimatedAvgZone !== null && spec.outZones.includes(estimatedAvgZone)) {
+            statusLabel = "Estimasi Avg HR Di Luar Target";
+            statusTone = "--accent-ochre";
+        } else if (!hasZoneBreakdown && estimatedAvgZone === null) {
+            statusLabel = "Data HR Terbatas";
+            statusTone = "--accent-fjord";
+        }
+
+        const outDurStr = outTargetSec > 0 ? DashboardFormatters.formatDuration(outTargetSec, "long") : "0 menit";
+        const outTargetSummary = hasZoneBreakdown
+            ? (outTargetPct > 0
+                ? `Durasi di luar target (${spec.outLabel}): ${outDurStr} (${outTargetPct}%)`
+                : `100% durasi berada di zona target (${selectedGoalLabel}).`)
+            : (estimatedAvgZone !== null
+                ? `Estimasi dari Avg HR (${Math.round(avgHr)} bpm -> Zona ${estimatedAvgZone}); rincian waktu per zona tidak tersedia di ekspor.`
+                : "Data zona HR tidak tersedia untuk sesi ini.");
+
+        let nextSessionTip;
+        if (selectedGoal === "easy_zone2") {
+            if (outTargetPct >= 20) {
+                nextSessionTip = `Porsi ${spec.outLabel} mencapai ${outTargetPct}% (${outDurStr}). Pada sesi Easy / Zone 2 berikutnya, turunkan pace/upaya awal dan jaga HR di bawah ${hrZones.z3Floor} bpm agar tetap murni aerobik.`;
+            } else {
+                nextSessionTip = `Kontrol zona aerobik sudah solid (${inTargetPct}% di Zona 1–2). Pertahankan batas HR < ${hrZones.z3Floor} bpm dan tambah durasi bertahap 5–10 menit jika Recovery >= 67%.`;
+            }
+        } else if (selectedGoal === "tempo") {
+            if ((zonePcts[2] + zonePcts[3]) < 40) {
+                nextSessionTip = `Waktu di Zona 3–4 masih ${zonePcts[2] + zonePcts[3]}%. Pada sesi Tempo berikutnya, masukkan 2–3 blok 8–10 menit di kisaran ${hrZones.z3Floor}–${hrZones.z5Floor - 1} bpm setelah pemanasan 10 menit.`;
+            } else {
+                nextSessionTip = `Stimulus Tempo terjaga (${zonePcts[2] + zonePcts[3]}% di Zona 3–4). Pastikan sesi berikutnya berupa pemulihan ringan Zona 1–2 sebelum sesi intensitas tinggi lagi.`;
+            }
+        } else if (selectedGoal === "interval") {
+            if ((zonePcts[3] + zonePcts[4]) < 15) {
+                nextSessionTip = `Puncak Zona 4–5 baru ${zonePcts[3] + zonePcts[4]}%. Pada sesi Interval berikutnya, fokus capai HR >= ${hrZones.z4Floor} bpm pada fase kerja 1–3 menit dengan jeda jalan/jogging penuh.`;
+            } else {
+                nextSessionTip = `Intensitas interval tercapai (${zonePcts[3] + zonePcts[4]}% di Zona 4–5). Jaga pemulihan tidur >= 7 jam 30 menit malam ini untuk mengoptimalkan superkompensasi.`;
+            }
+        } else {
+            if (outTargetPct >= 20) {
+                nextSessionTip = `Terdapat ${outTargetPct}% durasi di Zona 4–5 (${outDurStr}) saat Long Run. Pada sesi berikutnya, perlambat 10–15 detik/km pada paruh pertama agar glikogen lebih hemat.`;
+            } else {
+                nextSessionTip = `Daya tahan Long Run terkontrol (${inTargetPct}% di Zona 1–3). Lanjutkan hidrasi teratur dan progresi jarak maksimal +10% per minggu.`;
+            }
+        }
+
+        return {
+            isStrength: false,
+            activityType: typeKey || "cardio",
+            availableGoals,
+            selectedGoal,
+            selectedGoalLabel,
+            goalDesc: spec.desc,
+            hasZoneBreakdown,
+            estimatedAvgZone,
+            zones,
+            sessionStrain: strainSummary.sessionStrain,
+            durationSec: durSec,
+            avgHr,
+            maxHr,
+            hasStructuredLoad: false,
+            loadNote: null,
+            inTargetPct,
+            outTargetZones: spec.outZones,
+            outTargetSec,
+            outTargetPct,
+            statusLabel,
+            statusTone,
+            outTargetSummary,
+            nextSessionTip
         };
     }
 
@@ -9410,11 +11504,13 @@ const GarminAnalyticsEngine = (() => {
             recoveryMode: options.recoveryMode === "whoop_pure" ? "whoop_pure" : "hybrid"
         });
 
-        // Attach Optimal Strain Target Range to each Strain row using Recovery_t
+        // Attach Optimal Strain Target Range to each Strain row using Recovery_t (null when Recovery_t is null)
         for (let i = 0; i < strainAzm.chronological.length; i++) {
             const row = strainAzm.chronological[i];
             const recObj = row.calendar_date ? recovery.byDate[row.calendar_date] : null;
-            row.optimalRange = computeOptimalStrainRange(recObj ? recObj.score : null, row.dayStrain);
+            row.optimalRange = (recObj && recObj.score !== null && recObj.score !== undefined)
+                ? computeOptimalStrainRange(recObj.score, row.dayStrain)
+                : null;
         }
 
         // 4. Pilar 4 (Health Monitor Baselines)
@@ -9452,6 +11548,330 @@ const GarminAnalyticsEngine = (() => {
         };
     }
 
+    // -------------------------------------------------------------------------
+    // SINGLE SOURCE OF TRUTH SELECTORS (P0-4 & P0-5)
+    // -------------------------------------------------------------------------
+
+    function formatShortDateRange(startStr, endStr) {
+        if (!startStr || !endStr) return "--";
+        const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+        const fmtPart = (s, withYear) => {
+            const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return s;
+            const mon = months[parseInt(m[2], 10) - 1] || m[2];
+            const day = parseInt(m[3], 10);
+            return withYear ? `${day} ${mon} ${m[1]}` : `${day} ${mon}`;
+        };
+        const y1 = String(startStr).slice(0, 4);
+        const y2 = String(endStr).slice(0, 4);
+        return `${fmtPart(startStr, y1 !== y2)} – ${fmtPart(endStr, true)}`;
+    }
+
+    function computeStepGoalStreak(history, customTarget = null, anchorDate = null) {
+        const chrono = sortChronological(history);
+        if (chrono.length === 0) {
+            return { current: 0, longest: 0, anchorDate: anchorDate || null, mode: customTarget !== null ? "custom" : "daily_goal" };
+        }
+        const desc = [...chrono].reverse();
+        const hasCustom = customTarget !== null && customTarget !== undefined && Number.isFinite(Number(customTarget));
+        const targetNum = hasCustom ? Number(customTarget) : null;
+
+        const isHit = (d) => {
+            if (!d || typeof d !== "object") return false;
+            const steps = firstFinite(d.total_steps);
+            if (steps === null) return false;
+            if (hasCustom) return steps >= targetNum;
+            const goal = firstFinite(d.step_goal);
+            return goal !== null && goal > 0 && steps >= goal;
+        };
+
+        let anchorIdx = 0;
+        if (anchorDate) {
+            const foundIdx = desc.findIndex(d => d && d.calendar_date === anchorDate);
+            if (foundIdx === -1) {
+                anchorIdx = -1;
+            } else {
+                anchorIdx = foundIdx;
+            }
+        }
+
+        // Strict anchor: do NOT skip failed anchorDate
+        let current = 0;
+        if (anchorIdx >= 0 && isHit(desc[anchorIdx])) {
+            for (let i = anchorIdx; i < desc.length; i++) {
+                if (isHit(desc[i])) current++;
+                else break;
+            }
+        }
+
+        let longest = 0;
+        let run = 0;
+        for (let i = 0; i < chrono.length; i++) {
+            if (isHit(chrono[i])) {
+                run++;
+                if (run > longest) longest = run;
+            } else {
+                run = 0;
+            }
+        }
+
+        return {
+            current,
+            longest,
+            anchorDate: anchorIdx >= 0 ? (desc[anchorIdx].calendar_date || anchorDate || null) : (anchorDate || null),
+            mode: hasCustom ? "custom" : "daily_goal"
+        };
+    }
+
+    function getPerformanceTargets(data = null) {
+        const perf = (data && data.performance_metrics && typeof data.performance_metrics === "object")
+            ? data.performance_metrics
+            : {};
+        const fageDetails = (perf.details && perf.details.fitness_age) ? perf.details.fitness_age : {};
+        const comp = fageDetails.components || {};
+        const vigMinTarget = firstFinite(comp.vigorousMinutesAvg && comp.vigorousMinutesAvg.targetValue, 75);
+        const vigDaysTarget = firstFinite(comp.vigorousDaysAvg && comp.vigorousDaysAvg.targetValue, 3);
+        const pred5kSec = firstFinite(perf.predicted_time_5k_sec);
+        const fiveKLabel = (pred5kSec !== null && pred5kSec <= 1500) ? "Sub-24 menit" : "Sub-25 menit";
+        return {
+            fiveKLabel,
+            tenKLabel: "Sub-55 menit",
+            vigorousMinutesTarget: Math.round(vigMinTarget),
+            vigorousDaysTarget: Math.round(vigDaysTarget),
+            sleepHoursTarget: 7.5
+        };
+    }
+
+    function getMetricsForDate(dateStr = null, data = null, analyticsResult = null) {
+        const safeData = (data && typeof data === "object") ? data : {};
+        const history = Array.isArray(safeData.daily_history) ? safeData.daily_history : [];
+        const activities = Array.isArray(safeData.activities) ? safeData.activities : [];
+
+        let targetDate = (typeof dateStr === "string" && dateStr.length >= 10) ? dateStr.slice(0, 10) : null;
+        let day = null;
+        if (targetDate) {
+            day = history.find(d => d && d.calendar_date === targetDate) || null;
+        } else {
+            const chrono = sortChronological(history);
+            const idx = findEffectiveLatestIndex(chrono);
+            day = idx >= 0 ? chrono[idx] : (history[0] || null);
+            targetDate = day && day.calendar_date ? day.calendar_date : null;
+        }
+
+        const hasBbWakeProp = day ? Object.prototype.hasOwnProperty.call(day, "bb_wake") : false;
+        const bodyBatteryWake = day
+            ? (hasBbWakeProp ? firstFinite(day.bb_wake) : firstFinite(day.body_battery_max, day.body_battery_latest))
+            : null;
+        const actualSleepSec = getActualSleepSec(day);
+        const sessionSleepSec = getSessionSleepSec(day);
+        const sleepEfficiency = computeSleepEfficiency(day);
+
+        const rec = (analyticsResult && analyticsResult.recovery && targetDate && analyticsResult.recovery.byDate)
+            ? (analyticsResult.recovery.byDate[targetDate] || null)
+            : null;
+        const strain = (analyticsResult && analyticsResult.strainAzm && targetDate && analyticsResult.strainAzm.byDate)
+            ? (analyticsResult.strainAzm.byDate[targetDate] || null)
+            : null;
+        const sleepCoaching = (analyticsResult && analyticsResult.sleepCoaching && targetDate && analyticsResult.sleepCoaching.byDate)
+            ? (analyticsResult.sleepCoaching.byDate[targetDate] || null)
+            : null;
+        const healthMonitor = (analyticsResult && analyticsResult.healthMonitor && targetDate && analyticsResult.healthMonitor.byDate)
+            ? (analyticsResult.healthMonitor.byDate[targetDate] || null)
+            : null;
+
+        const dayActs = targetDate
+            ? activities.filter(a => getActivityDate(a) === targetDate)
+            : [];
+
+        const steps = day ? firstFinite(day.total_steps) : null;
+        const stepGoal = day ? firstFinite(day.step_goal) : null;
+        const stepPct = (steps !== null && stepGoal !== null && stepGoal > 0)
+            ? Math.min(Math.round((steps / stepGoal) * 100), 100)
+            : null;
+
+        return {
+            dateStr: targetDate,
+            found: Boolean(day),
+            day,
+            steps,
+            stepGoal,
+            stepPct,
+            bodyBatteryLatest: day ? firstFinite(day.body_battery_latest) : null,
+            bodyBatteryMax: day ? firstFinite(day.body_battery_max) : null,
+            bodyBatteryWake,
+            stressDailyAvg: day ? firstFinite(day.avg_stress) : null,
+            stressSleepAvg: day ? firstFinite(day.avg_sleep_stress) : null,
+            rhr: day ? firstFinite(day.resting_hr) : null,
+            hrvOvernight: day ? firstFinite(day.hrv_overnight) : null,
+            hrvStatus: day ? (day.hrv_status || null) : null,
+            spo2Daily: day ? firstFinite(day.avg_spo2) : null,
+            spo2Sleep: day ? firstFinite(day.sleep_spo2) : null,
+            respirationDaily: day ? firstFinite(day.avg_respiration) : null,
+            respirationSleep: day ? firstFinite(day.sleep_respiration) : null,
+            sleepScore: day ? firstFinite(day.sleep_score) : null,
+            sleepQualityQualifier: day ? (day.sleep_quality_qualifier || null) : null,
+            actualSleepSec,
+            actualSleepHours: actualSleepSec !== null ? actualSleepSec / 3600 : null,
+            sessionSleepSec,
+            sleepEfficiency,
+            recovery: rec,
+            strain,
+            sleepCoaching,
+            healthMonitor,
+            activities: dayActs
+        };
+    }
+
+    function getRollingMetrics(days = 30, endDateStr = null, data = null) {
+        const safeData = (data && typeof data === "object") ? data : {};
+        const history = Array.isArray(safeData.daily_history) ? safeData.daily_history : [];
+        const activities = Array.isArray(safeData.activities) ? safeData.activities : [];
+        const perf = safeData.performance_metrics || {};
+        const fageDetails = (perf.details && perf.details.fitness_age) ? perf.details.fitness_age : {};
+        const comp = fageDetails.components || {};
+        const targets = getPerformanceTargets(safeData);
+
+        const chrono = sortChronological(history);
+        let endIdx = chrono.length - 1;
+        if (endDateStr) {
+            const idx = chrono.findIndex(d => d && d.calendar_date === endDateStr);
+            if (idx >= 0) endIdx = idx;
+        } else {
+            const effIdx = findEffectiveLatestIndex(chrono);
+            if (effIdx >= 0) endIdx = effIdx;
+        }
+
+        const winDays = Math.max(1, Number(days) || 30);
+        const startIdx = Math.max(0, endIdx - winDays + 1);
+        const sliceChrono = endIdx >= 0 ? chrono.slice(startIdx, endIdx + 1) : [];
+        const slice90Start = Math.max(0, endIdx - 89);
+        const slice90 = endIdx >= 0 ? chrono.slice(slice90Start, endIdx + 1) : [];
+
+        const startDate = sliceChrono.length > 0 ? sliceChrono[0].calendar_date : null;
+        const endDate = sliceChrono.length > 0 ? sliceChrono[sliceChrono.length - 1].calendar_date : null;
+        const dateRangeLabel = (startDate && endDate) ? formatShortDateRange(startDate, endDate) : "--";
+
+        let sumSleepSec = 0;
+        let sleepCount = 0;
+        let sumSleepScore = 0;
+        let sleepScoreCount = 0;
+        let sumStress = 0;
+        let stressCount = 0;
+        let sumRhr = 0;
+        let rhrCount = 0;
+
+        const corrPairs = [];
+        sliceChrono.forEach(d => {
+            if (!d) return;
+            const actualSec = getActualSleepSec(d);
+            if (actualSec !== null && actualSec > 0) {
+                sumSleepSec += actualSec;
+                sleepCount++;
+            }
+            const sc = firstFinite(d.sleep_score);
+            if (sc !== null) {
+                sumSleepScore += sc;
+                sleepScoreCount++;
+            }
+            const st = firstFinite(d.avg_stress);
+            if (st !== null && st > 0) {
+                sumStress += st;
+                stressCount++;
+            }
+            const rhr = firstFinite(d.resting_hr);
+            if (rhr !== null && rhr > 0) {
+                sumRhr += rhr;
+                rhrCount++;
+            }
+            const bbMax = firstFinite(d.body_battery_max);
+            if (sc !== null && bbMax !== null && actualSec !== null && actualSec > 0) {
+                corrPairs.push({
+                    date: d.calendar_date,
+                    sleepScore: sc,
+                    actualHours: actualSec / 3600,
+                    bbMax,
+                    rhr: (rhr !== null && rhr > 0) ? rhr : null
+                });
+            }
+        });
+
+        let minSteps = null;
+        let maxSteps = null;
+        let maxStepsDate = null;
+        slice90.forEach(d => {
+            const s = d ? firstFinite(d.total_steps) : null;
+            if (s !== null && s > 0) {
+                if (minSteps === null || s < minSteps) minSteps = s;
+                if (maxSteps === null || s > maxSteps) {
+                    maxSteps = s;
+                    maxStepsDate = d.calendar_date || null;
+                }
+            }
+        });
+
+        const stepGoalStreak = computeStepGoalStreak(slice90, null, endDate);
+
+        // Sleep vs BB OLS slope & buckets
+        let slopePerHour = null;
+        let pearsonScoreR = null;
+        let pearsonDurR = null;
+        if (corrPairs.length >= 3) {
+            const xs = corrPairs.map(p => p.actualHours);
+            const ys = corrPairs.map(p => p.bbMax);
+            const scores = corrPairs.map(p => p.sleepScore);
+            pearsonScoreR = pearsonCorrelation(scores, ys);
+            pearsonDurR = pearsonCorrelation(xs, ys);
+            const mx = mean(xs);
+            const my = mean(ys);
+            let cov = 0, varX = 0;
+            for (let i = 0; i < xs.length; i++) {
+                const dx = xs[i] - mx;
+                cov += dx * (ys[i] - my);
+                varX += dx * dx;
+            }
+            slopePerHour = varX > 0 ? (cov / varX) : 0;
+        }
+
+        const runActs = activities.filter(a => a && a.activity_type === "running");
+        const runDists = runActs.map(a => Number(a.distance_m) || 0).filter(v => v > 0);
+        const runHrs = runActs.map(a => Number(a.avg_hr) || 0).filter(v => v > 0);
+
+        const vigMinVal = firstFinite(comp.vigorousMinutesAvg && comp.vigorousMinutesAvg.value);
+        const vigDaysVal = firstFinite(comp.vigorousDaysAvg && comp.vigorousDaysAvg.value);
+
+        return {
+            windowDays: winDays,
+            startDate,
+            endDate,
+            dateRangeLabel,
+            avgActualSleepHours: sleepCount > 0 ? (sumSleepSec / sleepCount / 3600) : null,
+            avgSleepScore: sleepScoreCount > 0 ? Math.round(sumSleepScore / sleepScoreCount) : null,
+            avgStress: stressCount > 0 ? Math.round(sumStress / stressCount) : null,
+            avgRhr: rhrCount > 0 ? Math.round(sumRhr / rhrCount) : null,
+            minSteps: minSteps !== null ? Math.round(minSteps) : null,
+            maxSteps: maxSteps !== null ? Math.round(maxSteps) : null,
+            maxStepsDate,
+            stepGoalStreak,
+            vigorousMinutesAvg: vigMinVal !== null ? Math.round(vigMinVal) : null,
+            vigorousMinutesTarget: targets.vigorousMinutesTarget,
+            vigorousDaysAvg: vigDaysVal !== null ? Number(vigDaysVal.toFixed(1)) : null,
+            vigorousDaysTarget: targets.vigorousDaysTarget,
+            vo2MaxRun: firstFinite(perf.vo2_max_run),
+            fitnessAge: firstFinite(perf.fitness_age),
+            achievableFitnessAge: firstFinite(perf.achievable_fitness_age, fageDetails.achievableFitnessAge),
+            chronologicalAge: firstFinite(perf.chronological_age, fageDetails.chronologicalAge),
+            longestRunKm: runDists.length > 0 ? (Math.max(...runDists) / 1000) : null,
+            avgRunHr: runHrs.length > 0 ? Math.round(mean(runHrs)) : null,
+            raceTargets: targets,
+            sleepBbCorrelation: {
+                n: corrPairs.length,
+                pearsonScoreR,
+                pearsonDurR,
+                slopePerHour
+            }
+        };
+    }
+
     return Object.freeze({
         JOURNAL_STORAGE_KEY,
         JOURNAL_PRESET_TAGS,
@@ -9485,11 +11905,20 @@ const GarminAnalyticsEngine = (() => {
         computeActiveZoneMinutes,
         computeStrainAndAzmHistory,
         hasValidSleepDuration,
+        getActualSleepSec,
+        getSessionSleepSec,
+        computeSleepEfficiency,
         getSleepPerfCategory,
         computeSleepCoaching,
         computeHealthMonitorBaselines,
+        extractHealthMetricProvenance,
+        evaluateActivityAgainstGoal,
         computeStrainRecoveryInsights,
         computeStressMonitor,
+        computeStepGoalStreak,
+        getPerformanceTargets,
+        getMetricsForDate,
+        getRollingMetrics,
         isValidDateKey,
         normalizeJournalEntry,
         validateJournalPayload,
@@ -9500,7 +11929,10 @@ const GarminAnalyticsEngine = (() => {
         exportJournalPayload,
         importJournalPayload,
         computeJournalHabitImpacts,
-        analyzeAll
+        analyzeAll,
+        DashboardFormatters,
+        getScoreTone,
+        roundPercentagesLargestRemainder
     });
 })();
 
