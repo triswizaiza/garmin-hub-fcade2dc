@@ -37,60 +37,87 @@
                 </div>
                 <div class="brand-text">
                     <h1 class="brand-title">Garmin Health & Performance Hub</h1>
-                    <span class="user-greeting">Hi, <strong id="userName">Triswiza Ariatama</strong> • <span class="device-tag" id="deviceBadge">Forerunner 165</span> • <span class="fitness-age-pill" id="headerFitnessAge">Fitness Age 18 th</span></span>
+                    <span class="user-greeting">Hi, <strong id="userName">Triswiza Ariatama</strong> • <span class="device-tag" id="deviceBadge">Forerunner 165</span> • <span class="fitness-age-pill" id="headerFitnessAge">Usia kebugaran 18 tahun</span></span>
                 </div>
             </div>
 
             <div class="header-actions">
                 <div class="sync-status-pill" id="syncStatusBadge">
                     <span class="status-dot"></span>
-                    <span id="syncStatusText">Data Synced (Google Drive)</span>
+                    <span id="syncStatusText">Disinkronkan (Google Drive)</span>
                 </div>
 
                 <span class="kbd-hint-pill" title="Pintasan Keyboard: / Cari, 1-3 Tab">
                     <kbd>/</kbd> Cari <kbd>1-3</kbd> Tab
                 </span>
 
-                <button class="header-action-btn" id="themeToggleBtn" type="button" title="Ganti Tema: Sandstone / WHOOP Dark" aria-pressed="false">
-                    <svg id="themeToggleIcon" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                    </svg>
-                    <span id="themeToggleLabel">WHOOP Dark</span>
-                </button>
-
-                <button class="header-action-btn" id="exportSnapshotBtn" type="button" title="Unduh Ringkasan Telemetri JSON">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="7 10 12 15 17 10"/>
-                        <line x1="12" y1="15" x2="12" y2="3"/>
-                    </svg>
-                    <span>Export JSON</span>
-                </button>
-
-                <button class="refresh-btn" id="refreshBtn" title="Muat Ulang Data">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <button class="refresh-btn" id="refreshBtn" type="button" title="Muat Ulang Data">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
                     </svg>
-                    <span>Refresh</span>
+                    <span>Muat Ulang</span>
                 </button>
+
+                <details class="header-menu-dropdown" id="headerActionsMenu">
+                    <summary class="header-action-btn header-menu-trigger" title="Pengaturan Tampilan &amp; Ekspor Data">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                        <span>Menu</span>
+                    </summary>
+                    <div class="header-menu-panel" role="menu">
+                        <div class="header-menu-group-label">Tampilan</div>
+                        <button class="header-menu-item" id="themeToggleBtn" type="button" role="menuitem" title="Ganti Tema: Sandstone / WHOOP Dark" aria-pressed="false">
+                            <svg id="themeToggleIcon" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                            </svg>
+                            <span id="themeToggleLabel">WHOOP Dark</span>
+                        </button>
+                        <div class="header-menu-group-label">Ekspor Data JSON</div>
+                        <button class="header-menu-item" id="exportSnapshotBtn" type="button" role="menuitem" title="Unduh ringkasan data terbaru (7 hari &amp; 10 aktivitas)">
+                            <span>Ekspor Ringkasan Terbaru</span>
+                        </button>
+                        <button class="header-menu-item" id="exportSelectedDateBtn" type="button" role="menuitem" title="Unduh data sesuai tanggal siklus yang dipilih">
+                            <span>Ekspor Tanggal Pilihan</span>
+                        </button>
+                        <button class="header-menu-item" id="export30DaysBtn" type="button" role="menuitem" title="Unduh riwayat 30 hari terakhir">
+                            <span>Ekspor 30 Hari Terakhir</span>
+                        </button>
+                        <button class="header-menu-item" id="exportFullHistoryBtn" type="button" role="menuitem" title="Unduh seluruh riwayat telemetri tersedia">
+                            <span>Ekspor Seluruh Riwayat</span>
+                        </button>
+                    </div>
+                </details>
             </div>
         </header>
 
         <!-- Main Navigation Tabs -->
-        <nav class="main-tabs" id="mainTabs">
-            <button class="tab-btn active" data-tab="tab-overview">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                <span>Today &amp; Cycle Overview</span>
+        <nav class="main-tabs" id="mainTabs" aria-label="Navigasi Utama">
+            <button class="tab-btn active" data-tab="tab-overview" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Hari Ini</span>
             </button>
-            <button class="tab-btn" data-tab="tab-insights">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                <span>Coaching, Strain &amp; Journal</span>
+            <button class="tab-btn" data-tab="tab-insights" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                <span>Coach &amp; Jurnal</span>
             </button>
-            <button class="tab-btn" data-tab="tab-performance">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7.5"/><path d="M14 14.66V17c0 .55.45 1 1 1h1.5"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                <span>Performance Assessment &amp; Lomba</span>
+            <button class="tab-btn" data-tab="tab-performance" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7.5"/><path d="M14 14.66V17c0 .55.45 1 1 1h1.5"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span>Performa</span>
             </button>
         </nav>
+
+        <!-- Quick-Jump Navigation (5 Bagian + Akses Langsung Pencarian & Jurnal) -->
+        <div class="quick-jump-bar" id="quickJumpBar" role="navigation" aria-label="Pintasan Bagian Dashboard">
+            <button type="button" class="qj-pill" data-jump-tab="tab-overview" data-jump-target="physiologyCommandDeck">Hari Ini</button>
+            <button type="button" class="qj-pill" data-jump-tab="tab-overview" data-jump-target="activitiesGrid">Aktivitas</button>
+            <button type="button" class="qj-pill" data-jump-tab="tab-insights" data-jump-target="tab-insights">Coach</button>
+            <button type="button" class="qj-pill" data-jump-tab="tab-overview" data-jump-target="stepsChart">Tren</button>
+            <button type="button" class="qj-pill" data-jump-tab="tab-performance" data-jump-target="tab-performance">Performa</button>
+            <button type="button" class="qj-pill qj-pill-accent" id="qjSearchBtn" data-jump-tab="tab-overview" data-jump-target="activitySearchInput">Cari Sesi</button>
+            <button type="button" class="qj-pill qj-pill-accent" id="qjJournalBtn" data-jump-tab="tab-insights" data-jump-target="journalDateInput">Jurnal</button>
+        </div>
 
         <!-- =================================================================== -->
         <!-- TAB 1: OVERVIEW (METRICS & CHARTS) -->
@@ -108,6 +135,7 @@
                     </button>
                     <button type="button" class="cycle-today-btn" id="cycleTodayBtn">Hari Ini</button>
                 </div>
+                <div class="cycle-scope-meta" id="cycleScopeIndicator" aria-live="polite">Tanggal siklus aktif: -</div>
                 <div class="toggle-pill-group cycle-model-toggle" id="recoveryModelToggle" role="group" aria-label="Model Perhitungan Recovery">
                     <button type="button" class="toggle-pill active" data-rec-model="whoop_pure">WHOOP Biometric</button>
                     <button type="button" class="toggle-pill" data-rec-model="hybrid">Hybrid Garmin</button>
@@ -139,6 +167,7 @@
                             </div>
                             <div class="cmd-recovery-meta">
                                 <p class="cmd-recovery-verdict" id="cmdRecoveryVerdict">Menghitung kesiapan sistem saraf...</p>
+                            <div class="cmd-score-meta-line" id="cmdRecoveryMetaLine">Estimasi Garmin Hub • Menunggu indikator</div>
                                 <div class="cmd-contrib-grid">
                                     <span class="cmd-contrib-chip" id="cmdContribHrv">HRV: --</span>
                                     <span class="cmd-contrib-chip" id="cmdContribRhr">RHR: --</span>
@@ -249,13 +278,13 @@
                         </div>
                     </div>
                     <div class="kpi-value-row">
-                        <span class="kpi-value" id="valSteps">501</span>
+                        <span class="kpi-value" id="valSteps">1.397</span>
                         <span class="kpi-unit">langkah</span>
                     </div>
                     <div class="kpi-progress-bar">
-                        <div class="kpi-progress-fill" id="stepProgress" style="width: 10%;"></div>
+                        <div class="kpi-progress-fill" id="stepProgress" style="width: 29%;"></div>
                     </div>
-                    <div class="kpi-subtext" id="stepGoalSubtext">Target: 4.780 (10% tercapai)</div>
+                    <div class="kpi-subtext" id="stepGoalSubtext">Target: 4.780 (29% tercapai)</div>
                     <div class="kpi-sparkline-row" id="kpiSparkRowSteps">
                         <svg class="kpi-sparkline" id="kpiSparkSteps" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
                         <span class="kpi-spark-delta" id="kpiDeltaSteps">--</span>
@@ -272,10 +301,10 @@
                         </div>
                     </div>
                     <div class="kpi-value-row">
-                        <span class="kpi-value" id="valBodyBattery">51</span>
+                        <span class="kpi-value" id="valBodyBattery">42</span>
                         <span class="kpi-badge badge-warning" id="badgeBodyBattery">Perlu Istirahat</span>
                     </div>
-                    <div class="kpi-subtext" id="bodyBatterySubtext">Stres Harian Rata-rata: 21 (Rendah/Pemulihan)</div>
+                    <div class="kpi-subtext" id="bodyBatterySubtext">Stres Harian Rata-rata: 23 (Rendah/Pemulihan)</div>
                     <div class="kpi-sparkline-row" id="kpiSparkRowBB">
                         <svg class="kpi-sparkline" id="kpiSparkBB" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
                         <span class="kpi-spark-delta" id="kpiDeltaBB">--</span>
@@ -925,6 +954,7 @@
         <!-- TAB 2: AI COACH DIAGNOSTICS & ACTION PLAN (SKILL ANALISIS) -->
         <!-- =================================================================== -->
         <main class="tab-content" id="tab-insights">
+            <div class="panel-scope-banner" id="coachingDateScopeBadge">Cakupan analisis Coach: menunggu data...</div>
             <!-- Readiness Summary Banner -->
             <section class="readiness-banner" id="readinessBanner">
                 <div class="readiness-gauge-box">
@@ -1754,7 +1784,7 @@
                             <div class="calc-kpi-card">
                                 <span class="ck-label">Rekomendasi Heart Rate Zone</span>
                                 <strong class="ck-val" id="calcHRZone">Zona 4 • Threshold / Ambang Laktat</strong>
-                                <span class="ck-sub">Target laju detak jantung: 152–167 BPM</span>
+                                <span class="ck-sub" id="calcHRTargetSub">Target detak jantung: 152-167 bpm • Sumber: Estimasi Zona Garmin Hub (Max HR 190 bpm)</span>
                             </div>
                         </div>
                     </div>
@@ -1852,7 +1882,7 @@
                 <span>Database: <code>data/garmin_database.sqlite</code> (Google Drive Multi-Device Synced)</span>
             </div>
             <div class="footer-right">
-                <span id="footerSyncTime">Terakhir diperbarui: 01 Jan 2027, 09:33 WIB</span>
+                <span id="footerSyncTime">Terakhir diperbarui: 01 Jan 2027, 13:00 WIB</span>
             </div>
         </footer>
     </div> <!-- .dashboard-wrapper -->
@@ -1977,6 +2007,19 @@
                             <div class="modal-hr-zone-bar" id="modalHRZoneBar" aria-label="Distribusi 5 Zona Detak Jantung">
                                 <!-- Populated dynamically via JS -->
                             </div>
+                            <div class="modal-goal-eval" id="modalGoalEvalSection">
+                                <div class="modal-goal-header">
+                                    <label for="modalGoalSelect" class="modal-goal-label">Evaluasi Berdasarkan Tujuan Sesi</label>
+                                    <select id="modalGoalSelect" class="modal-goal-select" aria-label="Pilih Tujuan Latihan">
+                                        <option value="easy_z2">Lari Ringan (Target Z2)</option>
+                                        <option value="tempo_z3">Tempo / Aerobik Sedang (Target Z3)</option>
+                                        <option value="threshold_z4">Ambang / Threshold (Target Z4)</option>
+                                        <option value="interval_z5">Interval / Kecepatan (Target Z5)</option>
+                                        <option value="strength">Latihan Kekuatan (Strength)</option>
+                                    </select>
+                                </div>
+                                <div class="modal-goal-result" id="modalGoalEvalResult">Pilih tujuan sesi untuk melihat evaluasi zona dan saran sesi berikutnya.</div>
+                            </div>
                         </div>
 
                         <div class="m-physio-card">
@@ -2048,10 +2091,8 @@
 
     <div id="dashboardToast" class="dashboard-toast" role="status" aria-live="polite"></div>
 
-    <!-- Script Data Bundles (Enables instant loading on file:// and offline) -->
-    <script src="dashboard_data.js"></script>
-    <script src="../data/dashboard_data.js"></script>
+    <!-- Single-source data loader handled by app.js with automatic fallback -->
     <!-- Main App Script -->
-    <script src="app.js?v=20261219ui"></script>
+    <script src="app.js?v=20261230fix"></script>
 </body>
 </html>
