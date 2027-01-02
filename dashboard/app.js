@@ -1578,7 +1578,10 @@ const AppCharts = (() => {
         const hideTooltipInFallback = (fallback) => {
             if (!fallback || typeof fallback.querySelector !== "function") return;
             const tipEl = fallback.querySelector(".offline-svg-tooltip");
-            if (tipEl && tipEl.classList) tipEl.classList.add("is-hidden");
+            if (tipEl && tipEl.classList) {
+                tipEl.classList.remove("is-visible");
+                tipEl.classList.add("is-hidden");
+            }
         };
 
         const positionTooltip = (fallback, target, clientX, clientY) => {
@@ -1590,7 +1593,10 @@ const AppCharts = (() => {
             const tipEl = ensureOfflineTooltipElement(fallback);
             if (!tipEl) return;
             tipEl.textContent = tipText;
-            if (tipEl.classList) tipEl.classList.remove("is-hidden");
+            if (tipEl.classList) {
+                tipEl.classList.remove("is-hidden");
+                tipEl.classList.add("is-visible");
+            }
             if (typeof fallback.getBoundingClientRect === "function" && tipEl.style) {
                 const fbRect = fallback.getBoundingClientRect();
                 let relX = Number.isFinite(clientX) ? clientX - fbRect.left : fbRect.width / 2;
@@ -3402,7 +3408,7 @@ const GarminAnalyticsEngine = (() => {
         }
 
         // 4. Body Battery (hybrid only)
-        const bbMorning = isEffectiveLatest
+        const bbMorning = (context.isEffectiveLatest !== false)
             ? firstFinite(day.bb_wake, day.body_battery_max, day.body_battery_latest)
             : firstFinite(day.bb_wake);
         let bbComp = { available: false, value: null, score: null, label: "Tidak Tersedia" };
@@ -3682,7 +3688,10 @@ const GarminAnalyticsEngine = (() => {
 
         const totalInBedMin = goalSleepMin + avgAwakeBufferMin;
         const bedtimeMin = ((targetWakeMin - totalInBedMin) % 1440 + 1440) % 1440;
-        const fmtTime = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+        const fmtTime = (m) => {
+            const total = ((Math.round(m) % 1440) + 1440) % 1440;
+            return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+        };
 
         return {
             mode,
@@ -4893,7 +4902,7 @@ const GarminAnalyticsEngine = (() => {
         const explicitTotal = explicitZones.reduce((s, v) => s + v, 0);
         const legacyZones = Array.isArray(activity.hr_time_in_zones)
             ? activity.hr_time_in_zones
-            : (Array.isArray(activity.time_in_hr_zones) ? activity.time_in_zones : null);
+            : (Array.isArray(activity.time_in_hr_zones) ? activity.time_in_hr_zones : null);
         const zones = explicitTotal > 0
             ? explicitZones
             : (legacyZones && legacyZones.length >= 5 ? legacyZones.slice(0, 5).map(v => Math.max(0, Number(v) || 0)) : null);
@@ -9483,7 +9492,11 @@ const AppEvents = (() => {
                         R.syncJournalFormControlsFromEntry(currentDt, res.store.entries[currentDt] || null);
                     }
                     R.renderDailyJournalSection(S.latestAnalyticsResult);
-                    R.showDashboardToast(`Berhasil mengimpor ${res.importedCount} entri jurnal (total ${res.totalCount}).`);
+                    if (res.persisted === false) {
+                        R.showDashboardToast("Data jurnal diimpor sementara, tetapi penyimpanan browser (localStorage) penuh atau diblokir.");
+                    } else {
+                        R.showDashboardToast(`Berhasil mengimpor ${res.importedCount} entri jurnal (total ${res.totalCount}).`);
+                    }
                 };
                 reader.readAsText(file, "utf-8");
             });
@@ -9760,51 +9773,51 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
 // =============================================================================
 // EXPORTS & PRESERVED TOP-LEVEL TEST SEAMS
 // =============================================================================
-const KPI_CONFIGS = AppRenderers.KPI_CONFIGS;
+var KPI_CONFIGS = AppRenderers.KPI_CONFIGS;
 
-const buildSleepDebtOfflineSvg = AppCharts.buildSleepDebtOfflineSvg;
-const formatDateIndonesian = AppFormatters.formatDateIndonesian;
-const formatDateIndo = AppFormatters.formatDateIndo;
-const formatRaceTime = AppFormatters.formatRaceTime;
-const formatPacePerKm = AppFormatters.formatPacePerKm;
-const escapeHtml = AppFormatters.escapeHtml;
-const renderAllDashboardSections = AppRenderers.renderAllDashboardSections;
-const switchToTab = AppEvents.switchToTab;
-const openActivityModal = AppRenderers.openActivityModal;
-const closeActivityModal = AppRenderers.closeActivityModal;
-const updateModalNavButtons = AppRenderers.updateModalNavButtons;
-const animateCountUp = AppRenderers.animateCountUp;
-const triggerMetricCountUpAnimations = AppRenderers.triggerMetricCountUpAnimations;
-const toggleCompareActivity = AppRenderers.toggleCompareActivity;
-const loadDashboardData = AppEvents.loadDashboardData;
-const setupActivityModal = AppEvents.setupActivityModal;
-const setupActivityToolbar = AppEvents.setupActivityToolbar;
-const renderActivities = AppRenderers.renderActivities;
-const activityMatchesSearch = AppRenderers.activityMatchesSearch;
-const sortActivities = AppRenderers.sortActivities;
-const setupKpiDrilldown = AppEvents.setupKpiDrilldown;
-const openKpiDrilldown = AppRenderers.openKpiDrilldown;
-const closeKpiDrilldown = AppRenderers.closeKpiDrilldown;
-const updateKpiSimulator = AppRenderers.updateKpiSimulator;
-const setupWhatIfSimulator = AppEvents.setupWhatIfSimulator;
-const recalculateWhatIfSimulator = AppRenderers.recalculateWhatIfSimulator;
-const setupRacePaceCalculator = AppEvents.setupRacePaceCalculator;
-const recalculateRacePace = AppRenderers.recalculateRacePace;
-const setupRecoveryCorrelation = AppEvents.setupRecoveryCorrelation;
-const renderRecoveryCorrelationChart = AppCharts.renderRecoveryCorrelationChart;
-const updateRecoveryInsightCard = AppCharts.updateRecoveryInsightCard;
-const calculatePearsonCorrelation = AppCharts.calculatePearsonCorrelation;
-const setupSpotlightAndTilt = AppEvents.setupSpotlightAndTilt;
-const readWeeklyChecks = AppState.readWeeklyChecks;
-const writeWeeklyChecks = AppState.writeWeeklyChecks;
-const applyDiagnosticFilter = AppRenderers.applyDiagnosticFilter;
-const syncWeeklyBlueprintUI = AppRenderers.syncWeeklyBlueprintUI;
-const renderKPIs = AppRenderers.renderKPIs;
-const renderChartsOverview = AppRenderers.renderChartsOverview;
-const renderTelemetryHeatmap = AppRenderers.renderTelemetryHeatmap;
-const renderAICoachIntelligence = AppRenderers.renderAICoachIntelligence;
-const renderPerformanceTab = AppRenderers.renderPerformanceTab;
-const renderFivePillarsUI = AppRenderers.renderFivePillarsUI;
+var buildSleepDebtOfflineSvg = AppCharts.buildSleepDebtOfflineSvg;
+var formatDateIndonesian = AppFormatters.formatDateIndonesian;
+var formatDateIndo = AppFormatters.formatDateIndo;
+var formatRaceTime = AppFormatters.formatRaceTime;
+var formatPacePerKm = AppFormatters.formatPacePerKm;
+var escapeHtml = AppFormatters.escapeHtml;
+var renderAllDashboardSections = AppRenderers.renderAllDashboardSections;
+var switchToTab = AppEvents.switchToTab;
+var openActivityModal = AppRenderers.openActivityModal;
+var closeActivityModal = AppRenderers.closeActivityModal;
+var updateModalNavButtons = AppRenderers.updateModalNavButtons;
+var animateCountUp = AppRenderers.animateCountUp;
+var triggerMetricCountUpAnimations = AppRenderers.triggerMetricCountUpAnimations;
+var toggleCompareActivity = AppRenderers.toggleCompareActivity;
+var loadDashboardData = AppEvents.loadDashboardData;
+var setupActivityModal = AppEvents.setupActivityModal;
+var setupActivityToolbar = AppEvents.setupActivityToolbar;
+var renderActivities = AppRenderers.renderActivities;
+var activityMatchesSearch = AppRenderers.activityMatchesSearch;
+var sortActivities = AppRenderers.sortActivities;
+var setupKpiDrilldown = AppEvents.setupKpiDrilldown;
+var openKpiDrilldown = AppRenderers.openKpiDrilldown;
+var closeKpiDrilldown = AppRenderers.closeKpiDrilldown;
+var updateKpiSimulator = AppRenderers.updateKpiSimulator;
+var setupWhatIfSimulator = AppEvents.setupWhatIfSimulator;
+var recalculateWhatIfSimulator = AppRenderers.recalculateWhatIfSimulator;
+var setupRacePaceCalculator = AppEvents.setupRacePaceCalculator;
+var recalculateRacePace = AppRenderers.recalculateRacePace;
+var setupRecoveryCorrelation = AppEvents.setupRecoveryCorrelation;
+var renderRecoveryCorrelationChart = AppCharts.renderRecoveryCorrelationChart;
+var updateRecoveryInsightCard = AppCharts.updateRecoveryInsightCard;
+var calculatePearsonCorrelation = AppCharts.calculatePearsonCorrelation;
+var setupSpotlightAndTilt = AppEvents.setupSpotlightAndTilt;
+var readWeeklyChecks = AppState.readWeeklyChecks;
+var writeWeeklyChecks = AppState.writeWeeklyChecks;
+var applyDiagnosticFilter = AppRenderers.applyDiagnosticFilter;
+var syncWeeklyBlueprintUI = AppRenderers.syncWeeklyBlueprintUI;
+var renderKPIs = AppRenderers.renderKPIs;
+var renderChartsOverview = AppRenderers.renderChartsOverview;
+var renderTelemetryHeatmap = AppRenderers.renderTelemetryHeatmap;
+var renderAICoachIntelligence = AppRenderers.renderAICoachIntelligence;
+var renderPerformanceTab = AppRenderers.renderPerformanceTab;
+var renderFivePillarsUI = AppRenderers.renderFivePillarsUI;
 
 // Global property accessors (zero loose `let` variables; preserves legacy VM harnesses)
 if (typeof globalThis !== "undefined") {
@@ -9834,6 +9847,9 @@ if (typeof window !== "undefined") {
     window.AppRenderers = AppRenderers;
     window.AppEvents = AppEvents;
     window.loadDashboardData = loadDashboardData;
+    window.openActivityModal = openActivityModal;
+    window.closeActivityModal = closeActivityModal;
+    window.buildSleepDebtOfflineSvg = buildSleepDebtOfflineSvg;
 }
 if (typeof module !== "undefined" && module.exports) {
     module.exports = GarminAnalyticsEngine;

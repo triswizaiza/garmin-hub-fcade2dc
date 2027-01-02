@@ -1381,6 +1381,7 @@ textarea::placeholder,
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
     gap: 18px;
+    perspective: 1000px;
 }
 
 .kpi-card {
@@ -7085,6 +7086,22 @@ textarea::placeholder,
     .compare-table td {
         padding: 8px 6px;
     }
+    .splits-table {
+        min-width: 0;
+        width: 100%;
+        table-layout: fixed;
+        font-size: 0.72rem;
+    }
+    .splits-table th,
+    .splits-table td {
+        padding: 6px 4px;
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
+    .splits-table th:nth-child(1) { width: 20%; }
+    .splits-table th:nth-child(2) { width: 24%; }
+    .splits-table th:nth-child(3) { width: 26%; }
+    .splits-table th:nth-child(4) { width: 30%; }
     .journal-energy-pills {
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 4px;
@@ -7206,14 +7223,22 @@ textarea::placeholder,
     }
 }
 
-/* Zoom Safety: Low-Height Modal Scroll Fallback */
+/* Zoom Safety: Low-Height Modal & Menu Scroll Fallback */
 @media (max-height: 480px) {
+    .header-menu-panel {
+        max-height: calc(100vh - 176px);
+        max-height: calc(100dvh - 176px);
+    }
     .modal-dialog {
-        max-height: none;
-        overflow: visible;
+        max-height: calc(100dvh - 16px);
+    }
+    .modal-header {
+        padding: 10px 16px;
     }
     .modal-body {
-        overflow: visible;
+        overflow-y: auto;
+        min-height: 0;
+        padding: 12px 16px;
     }
 }
 
@@ -7264,14 +7289,19 @@ textarea::placeholder,
 
 /* Accessibility: Reduced Motion Preference (Scoped to html[data-reduced-motion="true"], pure cascade) */
 @media (prefers-reduced-motion: reduce) {
+    html[data-reduced-motion="true"] #readinessRing,
+    html[data-reduced-motion="true"] #readinessCircle {
+        animation: none;
+        animation-duration: 0.001ms;
+        transition-duration: 0.001ms;
+    }
+
     html[data-reduced-motion="true"][data-reduced-motion="true"][data-reduced-motion="true"] body *,
     html[data-reduced-motion="true"][data-reduced-motion="true"][data-reduced-motion="true"] body *::before,
     html[data-reduced-motion="true"][data-reduced-motion="true"][data-reduced-motion="true"] body *::after,
     html[data-reduced-motion="true"][data-reduced-motion="true"] .tab-content.active *,
     html[data-reduced-motion="true"][data-reduced-motion="true"] .tab-content.active *::before,
-    html[data-reduced-motion="true"][data-reduced-motion="true"] .tab-content.active *::after,
-    html[data-reduced-motion="true"] #readinessRing,
-    html[data-reduced-motion="true"] #readinessCircle {
+    html[data-reduced-motion="true"][data-reduced-motion="true"] .tab-content.active *::after {
         animation: none;
         animation-duration: 0.001ms;
         animation-iteration-count: 1;
